@@ -3,11 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
-using Microsoft.Web.WebView2.Core;
 
 internal sealed class Preferences {
     public bool OnTop = true, Paused = false;
@@ -37,14 +35,18 @@ internal sealed partial class Pet : Form {
     readonly Preferences prefs;
     ObsOutput obs;
     readonly Dictionary<string,Action> actions = new Dictionary<string,Action>();
-    CoreWebView2Controller controller;
-    CoreWebView2SharedBuffer buffer;
-    CoreWebView2 web;
-    bool through, ready, busy, moving, dragging, exiting;
+    readonly System.Threading.AutoResetEvent draw = new System.Threading.AutoResetEvent(false);
+    System.Threading.Thread worker;
+    Renderer renderer;
+    const int RendererReady = OpenMessage+1, Rendered = OpenMessage+2;
+    bool through, ready, busy, moving, dragging;
+    volatile bool exiting;
+    volatile Exception renderError;
+    volatile bool nextMoving;
     Point grab;
     int pendingSize;
     bool frameInvalid = true;
-    int controlsOffset;
+    double renderTime;
     long sentAt;
 
     [STAThread]
@@ -97,6 +99,8 @@ internal sealed partial class Pet : Form {
         Text = Title;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         settings = new SettingsWindow(Icon);
+        settings.VisibleChanged += SettingsVisibility;
+        settings.Resize += SettingsVisibility;
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
@@ -244,6 +248,13 @@ internal sealed partial class Pet : Form {
         base.OnMouseUp(e);
     }
     protected override void WndProc(ref Message m) {
+        if (m.Msg == RendererReady || m.Msg == Rendered) {
+            if (!exiting) {
+                try { CompleteFrame(m.Msg == RendererReady); }
+                catch(Exception ex) { Fail(ex.ToString()); }
+            }
+            return;
+        }
         if (m.Msg == OpenMessage) { OpenSettings(); return; }
         if (m.Msg == 0xFF && ready && !prefs.Paused && !dragging && !menu.Visible)
             input.Motion(m.LParam);
@@ -251,69 +262,58 @@ internal sealed partial class Pet : Form {
         base.WndProc(ref m);
     }
 
-    protected override async void OnShown(EventArgs e) {
+    protected override void OnShown(EventArgs e) {
         base.OnShown(e);
-        try {
-            input.Listen(Handle);
-            var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(root, "WebView2"));
-            if (exiting) return;
-            controller = await env.CreateCoreWebView2ControllerAsync(settings.Handle);
-            if (exiting) { controller.Close(); return; }
-            settings.Attach(controller);
-            web = controller.CoreWebView2;
-            web.Settings.AreDevToolsEnabled = false;
-            web.Settings.AreDefaultContextMenusEnabled = false;
-            web.Settings.AreHostObjectsAllowed = false;
-            web.ProcessFailed += (sender,args) => {
-                if (args.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited ||
-                    args.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited)
-                    Fail("渲染进程意外退出，请重新打开桌宠。");
-            };
-            int max = Sizes[Sizes.Length-1];
-            controlsOffset = max*max*4;
-            buffer = env.CreateSharedBuffer((ulong)(controlsOffset+Frame.Bytes+ObsOutput.Bytes));
-            web.WebMessageReceived += Receive;
-            web.NavigationCompleted += (sender,args) => {
-                if (!args.IsSuccess) Fail("无法加载内置画面 " + args.WebErrorStatus);
-            };
-            bool initial = true;
-            web.NavigationStarting += (sender,args) => { args.Cancel = !initial; initial = false; };
-            using (var reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("scene.html")))
-                web.NavigateToString(reader.ReadToEnd());
-            sentAt = clock.ElapsedMilliseconds;
-            timer.Start();
-        } catch (Exception ex) { Fail("启动失败，请检查 Microsoft Edge WebView2 运行时。\n"+ex.Message); }
+        input.Listen(Handle);
+        var window=Handle;
+        worker=new System.Threading.Thread(() => RenderLoop(window)) {
+            IsBackground=true, Name="MYLG renderer"
+        };
+        worker.Start();
+        sentAt=clock.ElapsedMilliseconds;
+        timer.Start();
     }
-    void Receive(object sender, CoreWebView2WebMessageReceivedEventArgs args) {
-        if (exiting) return;
+
+    // Single in-flight frame. The UI owns the DIB and sentFrame only between
+    // Rendered and draw.Set(). Polling and tray commands never wait for the GPU.
+    void RenderLoop(IntPtr window) {
         try {
-            string msg = args.TryGetWebMessageAsString();
-            if (msg == "loaded") {
-                using (var images = Assembly.GetExecutingAssembly().GetManifestResourceStream("images.bin")) {
-                    using (var stream = buffer.OpenStream()) images.CopyTo(stream);
-                    web.PostSharedBufferToScript(buffer, CoreWebView2SharedBufferAccess.ReadWrite, controlsOffset.ToString());
+            using(renderer=new Renderer()) {
+                PostMessage(window,RendererReady,IntPtr.Zero,IntPtr.Zero);
+                while(true) {
+                    draw.WaitOne();
+                    if(exiting)return;
+                    nextMoving=renderer.Render(sentFrame,renderTime,surface.Pixels);
+                    PostMessage(window,Rendered,IntPtr.Zero,IntPtr.Zero);
                 }
-            } else if (msg == "ready") {
-                ready = true;
-                SetOutput(prefs.Output);
-                SyncSettings();
-#if !SELFTEST
-                BeginInvoke((Action)OpenSettings);
-#endif
-            } else if (msg.StartsWith("ui/")) {
-                BeginInvoke((Action)delegate { UiAction(msg.Substring(3)); });
-            } else if (msg == "still" || msg == "moving") {
-                if (pendingSize == prefs.Size && prefs.Output!="obs")
-                    surface.Show(Handle, Location, pendingSize, buffer.FileMappingHandle.DangerousGetHandle());
-                if (sentFrame.obs && obs!=null)
-                    obs.Publish(IntPtr.Add(buffer.Buffer,controlsOffset+Frame.Bytes));
-                busy = false;
-                moving = msg == "moving";
+            }
+        } catch(Exception ex) {
+            renderError=ex;
+            if(!exiting)PostMessage(window,Rendered,IntPtr.Zero,IntPtr.Zero);
+        }
+    }
+
+    void CompleteFrame(bool first) {
+        if(renderError!=null)throw renderError;
+        if(first) {
+            ready=true;
+            SetOutput(prefs.Output);
 #if SELFTEST
-                InspectFrame();
+            Console.WriteLine("Native renderer: "+renderer.Backend);
+#else
+            BeginInvoke((Action)OpenSettings);
 #endif
-            } else Fail(msg);
-        } catch (Exception ex) { Fail(ex.ToString()); }
+            return;
+        }
+        if(pendingSize==prefs.Size && prefs.Output!="obs")
+            surface.Show(Handle,Location);
+        if(sentFrame.obs && obs!=null)obs.Publish(renderer.ObsPixels);
+        moving=nextMoving;
+        busy=false;
+        UpdatePreview();
+#if SELFTEST
+        InspectFrame();
+#endif
     }
     void TickFrame() {
         long now = clock.ElapsedMilliseconds;
@@ -336,11 +336,12 @@ internal sealed partial class Pet : Form {
         // when neither the desktop, OBS nor the preview needs a frame.
         if (frame.size==0 && !frame.obs && frame.breathing &&
             (!settings.Visible || settings.WindowState==FormWindowState.Minimized)) {
+            surface.Prepare(0);
+            renderer.ReleaseBroadcast();
             frameInvalid=true;
             return;
         }
         if (frameInvalid || !sentFrame.Matches(frame)) {
-            frame.WriteTo(IntPtr.Add(buffer.Buffer,controlsOffset));
             frameInvalid = false;
             sentFrame.CopyFrom(frame);
         } else if (!moving && (!frame.breathing || now-sentAt < 80)) {
@@ -353,7 +354,11 @@ internal sealed partial class Pet : Form {
         busy = true;
         pendingSize = frame.size;
         sentAt = now;
-        try { web.PostWebMessageAsString("frame"); }
+        try {
+            surface.Prepare(pendingSize);
+            renderTime=clock.Elapsed.TotalMilliseconds;
+            draw.Set();
+        }
         catch (Exception ex) { Fail(ex.Message); }
     }
     void Fail(string message) {
@@ -378,14 +383,15 @@ internal sealed partial class Pet : Form {
         tray.Dispose();
         menu.Dispose();
         timer.Dispose();
-        surface.Dispose();
-        settings.Hide();
-        if (controller != null) controller.Close();
-        settings.Detach();
-        if (buffer != null) buffer.Dispose();
+        draw.Set();
+        // A lost driver can stall a readback. Never free an in-flight DIB
+        // or hang the UI indefinitely while closing a timed-out worker.
+        if(worker==null || worker.Join(1500)) {
+            draw.Dispose();
+            surface.Dispose();
+        }
+        ClosePreview();
+        settings.Dispose();
         base.OnFormClosing(e);
     }
 }
-
-
-

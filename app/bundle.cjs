@@ -1,9 +1,8 @@
-// Build an offline renderer from the same two source trees as the integrated preview.
+// Package the original art for the native renderer and the separate settings UI.
 const fs = require('node:fs');
 const path = require('node:path');
 const base = path.join(__dirname, '..', '01-睁眼微透视');
 const common = path.join(base, 'src');
-const latest = path.join(base, '手柄操作', 'src');
 const out = path.join(__dirname, 'build');
 const read = (dir, file) => fs.readFileSync(path.join(dir, file), 'utf8');
 const assets = JSON.parse(read(common, 'assets.json'));
@@ -15,7 +14,6 @@ for(const id of ['desk','mat','key-glow','mouse-glow','keys-l-sleeve','keys-r-sl
   delete assets.data[id];
 delete assets.cfg.layers;
 delete assets.cfg.pad;
-assets.cfg.portraitIds = assets.parts.map(part => part.id).filter(id => id in assets.data);
 
 // Keep the native input mask and cfg.keys in exactly the same order.
 const codes = {
@@ -31,9 +29,10 @@ const vk = Object.keys(assets.cfg.keys).map(name => {
 if (vk.length > 52) throw Error('Input mask exceeds JS safe precision');
 fs.mkdirSync(out, {recursive:true});
 fs.writeFileSync(path.join(out, 'Keys.cs'),
-  'static class Layout { internal static readonly int[] Keys = {' + vk + '}; }');
+  'static class Layout { internal static readonly int[] Keys = {' + vk + '};' +
+  ' internal static readonly string[] Names = {' + Object.keys(assets.cfg.keys).map(k=>JSON.stringify(k)) + '}; }');
 
-// Stream PNG bytes straight into the shared buffer. Identical layers use
+// Stream PNG bytes straight into the renderer. Identical layers use
 // one resource, one decode and one texture, even under different part names.
 require('./src/pack.cjs')(assets.data);
 const textures = new Map();
@@ -49,12 +48,9 @@ for (const [id, url] of Object.entries(assets.data)) {
 }
 assets.cfg.textures = Array.from(textures.values(), ({ids,offset,length})=>({ids,offset,length}));
 fs.writeFileSync(path.join(out, 'images.bin'), Buffer.concat(Array.from(textures.values(), t=>t.bytes)));
+fs.writeFileSync(path.join(out, 'model.json'), JSON.stringify({keys:assets.cfg.keys,textures:assets.cfg.textures}));
 const app = path.join(__dirname, 'src');
-const script = [
-  'const cfg=' + JSON.stringify(assets.cfg) + ';',
-  read(common, 'head.js'), read(common, 'motion.js'), read(latest, 'panel.js'),
-  read(app,'desk.js'), read(app,'table.js'), read(app,'keyboard.js'), read(app, 'arms.js'), read(app, 'settings.js'), read(app, 'renderer.js')
-].join('\n');
+const script = [read(app, 'settings.js'), read(app, 'preview.js')].join('\n');
 new Function(script);
 const html = read(app, 'settings.html')
   .replace('/*CSS*/', () => read(app, 'settings.css'))

@@ -4,7 +4,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Windows.Forms;
 
-// An isolated input sequence for checking the real WebView2 frames. No
+// An isolated input sequence for checking the native frames. No
 // synthesized OS input, keyboard hooks or demo loop in the user application.
 internal sealed partial class Pet {
     int sample, picture;
@@ -74,7 +74,7 @@ internal sealed partial class Pet {
             name="motion"+picture++.ToString("D3");
             next+=40;
         }
-        using (var image = new Bitmap(pendingSize,pendingSize,pendingSize*4,PixelFormat.Format32bppPArgb,buffer.Buffer))
+        using (var image = new Bitmap(pendingSize,pendingSize,pendingSize*4,PixelFormat.Format32bppPArgb,surface.Pixels))
             image.Save(Path.Combine(root,name+".png"), ImageFormat.Png);
         if (picture==150) {
             Console.WriteLine("PASS; {0} reference poses and {1} frames",sample,picture);

@@ -9,28 +9,7 @@ internal sealed class Frame {
     public double x, y, mx, my;
     public double[] btn = new double[17], axis = new double[4];
 
-    // The host owns this slot until it posts "frame". While the renderer is
-    // busy the next poll updates only the local Frame. See readFrame in renderer.js.
-    internal const int Bytes = (11 + 17 + 4) * sizeof(double);
-    readonly double[] controls = new double[Bytes / sizeof(double)];
-    internal void WriteTo(IntPtr destination) {
-        controls[0] = pad ? 1 : 0;
-        controls[1] = closed ? 1 : 0;
-        controls[2] = breathing ? 1 : 0;
-        controls[3] = obs ? 1 : 0;
-        controls[4] = size;
-        controls[5] = mouse;
-        controls[6] = keys;
-        controls[7] = x;
-        controls[8] = y;
-        controls[9] = mx;
-        controls[10] = my;
-        btn.CopyTo(controls,11);
-        axis.CopyTo(controls,11+btn.Length);
-        Marshal.Copy(controls,0,destination,controls.Length);
-    }
-
-    // Compare against the last frame sent to WebView, without allocating
+    // Compare against the last frame sent to the render worker, without allocating
     // on every input poll. The controller arrays are updated in place.
     internal bool Matches(Frame other) {
         if (pad != other.pad || closed != other.closed || breathing != other.breathing || obs != other.obs || size != other.size ||

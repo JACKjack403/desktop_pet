@@ -22,20 +22,26 @@ internal sealed class Surface : IDisposable {
 
     IntPtr dc, bitmap, oldBitmap;
     int side;
-    public void Show(IntPtr hwnd, Point position, int n, IntPtr mapping) {
+    public IntPtr Pixels { get; private set; }
+    // Only called while the render worker is idle. It writes directly to
+    // this DIB's premultiplied pixels, without a shared-memory mapping.
+    public void Prepare(int n) {
+        if(n==0) { if(side!=0)Dispose(); return; }
         if (side != n) {
             Dispose();
             dc = CreateCompatibleDC(IntPtr.Zero);
             var header = new Header {size=40, width=n, height=-n, planes=1, bits=32};
             IntPtr bits;
-            // Map the WebView2 frame as a DIB. No bitmap allocation per frame.
-            bitmap = CreateDIBSection(dc, ref header, 0, out bits, mapping, 0);
+            bitmap = CreateDIBSection(dc, ref header, 0, out bits, IntPtr.Zero, 0);
             if (bitmap == IntPtr.Zero) throw new Win32Exception();
             oldBitmap = SelectObject(dc, bitmap);
+            Pixels = bits;
             side = n;
         }
+    }
+    public void Show(IntPtr hwnd, Point position) {
         Point origin = Point.Empty;
-        Size size = new Size(n,n);
+        Size size = new Size(side,side);
         uint blend = 0x01ff0000; // AC_SRC_OVER, opacity 255, AC_SRC_ALPHA
         if (!UpdateLayeredWindow(hwnd, IntPtr.Zero, ref position, ref size, dc,
             ref origin, 0, ref blend, 2)) throw new Win32Exception();
@@ -45,6 +51,7 @@ internal sealed class Surface : IDisposable {
         if (bitmap != IntPtr.Zero) DeleteObject(bitmap);
         if (dc != IntPtr.Zero) DeleteDC(dc);
         oldBitmap = bitmap = dc = IntPtr.Zero;
+        Pixels = IntPtr.Zero;
         side = 0;
     }
 }

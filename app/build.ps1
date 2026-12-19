@@ -23,6 +23,7 @@ try {
     $core = 'Microsoft.Web.WebView2.Core.dll'
     Copy-Item "$sdk\lib\net462\$core","$sdk\runtimes\win-x64\native\WebView2Loader.dll" -Destination $dir
     Copy-Item "$sdk\LICENSE.txt","$sdk\NOTICE.txt" -Destination $dir
+    & .\src\native\deps.ps1 -Destination $dir
 
     # Package the existing portrait as a Windows icon.
     Add-Type -AssemblyName System.Drawing
@@ -65,6 +66,12 @@ try {
         "/reference:$dir\$core",'/reference:System.Web.Extensions.dll','/resource:build\scene.html,scene.html',
         '/resource:build\images.bin,images.bin','/resource:src\obs.html,obs.html','src\Obs.cs',
         'build\Keys.cs','src\Pet.cs','src\Input.cs','src\Surface.cs','src\SettingsWindow.cs')
+    & .\src\native\HairCompile.ps1 -Output 'build/Hair.cso'
+    $flags += @('/unsafe','/resource:build\model.json,model.json','/resource:build\Hair.cso,Hair.cso','/resource:build\Compose.cso,Compose.cso','/resource:build\Layers.cso,Layers.cso')
+    $flags += Get-ChildItem src\native\*.cs | ForEach-Object { $_.FullName }
+    foreach($dll in 'SkiaSharp','System.Memory','SharpDX','SharpDX.DXGI','SharpDX.Direct3D11') {
+        $flags += "/reference:$dir\$dll.dll"
+    }
     if ($Test) {
         $suite = if ($UiTest) { 'tests\Settings.cs' } elseif ($MotionTest) { 'tests\Motion.cs' } elseif ($PerfTest) { 'tests\Performance.cs' } else { 'tests\Verify.cs' }
         & $compiler /define:SELFTEST /target:exe "/out:$dir\Verify.exe" @flags $suite

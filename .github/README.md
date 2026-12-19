@@ -6,7 +6,7 @@
 
 支持桌面、桌面 + OBS 和仅 OBS 三种输出方式。直播时可隐藏桌宠，用 512 × 512 透明浏览器源单独采集角色。[查看 OBS 设置步骤](../app/README.md#在-obs-里直播)
 
-v1.1.0 优化了贴图复用、头发渲染和帧传输。保留原有画质与动作节奏，可用 [性能测试](../app/README.md#构建和回归测试) 在自己的电脑上复测。
+v1.2.0 原生版采用 Skia 和 Direct3D 11 绘制角色。WebView2 只负责设置和实时预览，收起设置后会释放。显卡不支持硬件加速时自动使用软件绘制。可用 [性能测试](../app/README.md#构建和回归测试) 在自己的电脑上复测。
 
 ![键鼠与手柄动作演示](../app/motion.gif)
 
@@ -15,7 +15,7 @@ v1.1.0 优化了贴图复用、头发渲染和帧传输。保留原有画质与�
 适用于 Windows 10 或 11 x64，需要 .NET Framework 4.8 和 Microsoft Edge WebView2 运行时。
 
 1. 下载上方的 `MYLG-Windows-x64.zip`，完整解压。
-2. 打开 `MYLG` 文件夹，双击 `MYLG.exe`，保留同目录里的两个 DLL。便携版无需安装 Node.js。
+2. 打开 `MYLG` 文件夹，双击 `MYLG.exe`，保留同目录里的全部 DLL。便携版无需安装 Node.js。
 3. 在设置窗口选择设备、表情、朝向和大小。点击「完成」收起设置，双击桌宠或单击托盘图标可以重新打开。
 
 桌宠会响应后台按键，输入敏感内容前可暂停输入反馈。
@@ -31,7 +31,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\app\build.ps1
 Start-Process -FilePath .\app\dist\MYLG\MYLG.exe
 ```
 
-首次构建需要联网下载 WebView2 SDK。构建完成后，可将 `app/dist/MYLG-Windows-x64.zip` 解压到另一台电脑上使用。
+首次构建需要联网下载 WebView2 SDK、SkiaSharp、SharpDX 及其依赖。构建完成后，可将 `app/dist/MYLG-Windows-x64.zip` 解压到另一台电脑上使用。
 
 ## 项目结构
 

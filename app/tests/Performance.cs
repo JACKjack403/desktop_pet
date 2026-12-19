@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows.Forms;
 
-// Exercise the normal WebView, shared buffer, scaling and layered window.
+// Exercise the normal renderer, DIB, scaling and layered window.
 // No disk I/O, live user input or screenshot capture during measurement.
 internal sealed partial class Pet {
     static readonly string[] Cases = {"idle", "keys", "turn", "pad", "turn-720"};
@@ -23,7 +23,7 @@ internal sealed partial class Pet {
             ticks = host.TotalProcessorTime.Ticks;
             bytes = host.PrivateMemorySize64;
         }
-        foreach (var info in web.Environment.GetProcessInfos()) {
+        if(web!=null)foreach (var info in web.Environment.GetProcessInfos()) {
             try {
                 using (var proc = Process.GetProcessById(info.ProcessId)) {
                     ticks += proc.TotalProcessorTime.Ticks;

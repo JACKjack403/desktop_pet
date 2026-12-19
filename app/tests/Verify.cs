@@ -188,7 +188,7 @@ internal sealed partial class Pet {
         if (moving) return;
         int n = pendingSize;
         Console.WriteLine("Frame {0} ({1} ms), {2} px",step,clock.ElapsedMilliseconds,n);
-        using (var image = new Bitmap(n,n,n*4,PixelFormat.Format32bppPArgb,buffer.Buffer)) {
+        using (var image = new Bitmap(n,n,n*4,PixelFormat.Format32bppPArgb,surface.Pixels)) {
             Check(image.GetPixel(0,0).A == 0 && image.GetPixel(n/2,n/2).A == 255, "alpha");
             image.Save(Path.Combine(root,step.ToString("D2")+".png"), ImageFormat.Png);
         }

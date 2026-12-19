@@ -31,6 +31,13 @@ internal sealed partial class Pet {
         if (!ok) throw new Exception("Failed: "+label);
         Console.WriteLine("OK " + label);
     }
+    async Task WaitForSettings() {
+        for(int i=0;i<100 && (!previewReady || !settings.Visible || settings.WindowState==FormWindowState.Minimized);i++)
+            await Task.Delay(50);
+        Check(previewReady && settings.Visible && settings.WindowState==FormWindowState.Normal && web!=null,
+            "on-demand settings opened");
+        await Task.Delay(100);
+    }
     async Task CapturePanel(string name) {
         await Task.Delay(350);
         using (var stream = File.Create(Path.Combine(root,name+".png")))
@@ -42,7 +49,24 @@ internal sealed partial class Pet {
         await Task.Delay(160);
     }
     Task ClickControl(string selector) {
+        // Let ExecuteScriptAsync return before the click destroys this controller.
+        if(selector==".done" || selector.Contains("minimize") || selector.Contains("hide"))
+            return Run("const btn=document.querySelector(\""+selector+"\");if(!btn)throw Error('missing button');setTimeout(()=>btn.click(),30)");
         return Run("document.querySelector(\""+selector+"\").click()");
+    }
+    async Task CheckLatePreview() {
+        // Simulate a page still reading the previous frame when animation stops.
+        for(int i=0; painting && i<40; i++)await Task.Delay(50);
+        Check(!painting && !previewDirty && !busy && !timer.Enabled,"paused preview settled");
+        await Run("document.getElementById('pet').getContext('2d').clearRect(0,0,1024,1024)");
+        painting=true;
+        UpdatePreview();
+        Check(previewDirty,"last frame waits for a busy preview");
+        await Run("chrome.webview.postMessage('painted')");
+        for(int i=0; (painting || previewDirty) && i<40; i++)await Task.Delay(50);
+        Check(!painting && !previewDirty && !timer.Enabled &&
+            await web.ExecuteScriptAsync("document.getElementById('pet').getContext('2d').getImageData(0,0,1024,1024).data.some(v=>v!==0)")=="true",
+            "late acknowledgement repaints the last frame without restarting the renderer");
     }
     static async Task<byte[]> ReadImage(Stream stream) {
         var image=new byte[ObsOutput.Bytes];
@@ -85,6 +109,7 @@ internal sealed partial class Pet {
             Check(changed && !Visible,"controller feedback continues behind game");
             simulated.buttons=0;
             OpenSettings();
+            await WaitForSettings();
             await CapturePanel("obs");
             await ClickControl("[data-action=recover]");
             Check(Visible && prefs.Output=="both" && sentFrame.obs,"tray recovery keeps source");
@@ -103,24 +128,27 @@ internal sealed partial class Pet {
         try {
             await Task.Delay(120);
             OpenSettings();
+            await WaitForSettings();
             await CapturePanel("settings");
             Console.WriteLine(await web.ExecuteScriptAsync("[innerWidth,innerHeight,devicePixelRatio]"));
             Check(await web.ExecuteScriptAsync("document.querySelector('main').scrollHeight<=innerHeight+1")=="true","no overflow");
             Check(await web.ExecuteScriptAsync("getComputedStyle(document.querySelector('.drag')).getPropertyValue('app-region')==='drag'")=="true","draggable title bar");
             Check(!frame.pad && frame.closed && prefs.Expression=="dynamic", "keyboard and dynamic closed at startup");
-            var atRest = await web.ExecuteScriptAsync("body.y");
+            var atRest = renderer.Shoulder;
             await Task.Delay(300);
-            Check(sentFrame.breathing && atRest!=await web.ExecuteScriptAsync("body.y"),
+            Check(sentFrame.breathing && atRest!=renderer.Shoulder,
                 "shoulders breathe without input");
-            // The shared slot must preserve both ends of a >32-bit key mask
+            Check(await web.ExecuteScriptAsync("document.getElementById('pet').getContext('2d').getImageData(512,512,1,1).data[3]===255")=="true",
+                "native preview received");
+            // The native frame must preserve both ends of a >32-bit key mask
             // across repeated frames and release the cached keys on key-up.
             combo=true;
             await Task.Delay(200);
-            Check(await web.ExecuteScriptAsync("pressed.includes('ControlRight') && pressed.includes('Tab') && pressed.length===2")=="true",
-                "shared frame preserves high and low keys");
+            Check(renderer.Pressed.Contains("ControlRight") && renderer.Pressed.Contains("Tab") && renderer.Pressed.Count==2,
+                "native frame preserves high and low keys");
             combo=false;
             await Task.Delay(250);
-            Check(await web.ExecuteScriptAsync("pressed.length===0")=="true", "shared frame clears released keys");
+            Check(renderer.Pressed.Count==0, "native frame clears released keys");
             await CheckObs();
             fireMouse=true;
             await Task.Delay(200);
@@ -163,21 +191,33 @@ internal sealed partial class Pet {
             await CapturePanel("controller");
             for (int i=0; timer.Enabled && i<25; i++) await Task.Delay(100);
             Check(!sentFrame.breathing && !timer.Enabled && !busy && !moving, "paused pet stops breathing and polling after motion settles");
+            await CheckLatePreview();
             await ClickControl("[data-action=recover]");
             Check(!through && TopMost, "recover");
             await ClickControl(".done");
-            Check(!settings.Visible, "hide");
+            Check(!settings.Visible && web==null && controller==null && preview==null, "hide releases browser and preview");
             OpenSettings();
+            await WaitForSettings();
             await ClickControl("[data-action=minimize]");
-            Check(settings.WindowState==FormWindowState.Minimized, "minimize");
+            Check(settings.WindowState==FormWindowState.Minimized && previewWatch==null && web==null, "minimize releases browser");
             OpenSettings();
+            await WaitForSettings();
             Check(settings.Visible && settings.WindowState==FormWindowState.Normal,"reopen");
+            settings.WindowState=FormWindowState.Minimized;
+            settings.WindowState=FormWindowState.Normal;
+            Check(previewWatch!=null,"taskbar restore requests settings");
+            settings.Hide();
+            for(int i=0;i<10 && !settings.Visible;i++)await Task.Delay(50);
+            Check(!settings.Visible && previewWatch==null && controller==null && web==null && preview==null,
+                "closing during restore cancels pending browser creation");
+            OpenSettings();
+            await WaitForSettings();
             var host = settings.Handle;
             PostMessage(host,0x10,IntPtr.Zero,IntPtr.Zero);
             await Task.Delay(120);
-            Check(!settings.Visible && settings.IsHandleCreated, "Windows close keeps render host");
+            Check(!settings.Visible && settings.IsHandleCreated, "Windows close keeps settings host HWND");
             PostMessage(Handle,OpenMessage,IntPtr.Zero,IntPtr.Zero);
-            await Task.Delay(150);
+            await WaitForSettings();
             Check(settings.Visible && settings.Handle==host, "relaunch restores same host");
             await ClickControl("[data-action=keys]");
             Check(await web.ExecuteScriptAsync("document.querySelector('[data-pose=\"-1\"]').textContent==='跟随鼠标'")=="true","mouse follow label restored");
