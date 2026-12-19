@@ -24,7 +24,8 @@ internal sealed partial class Pet {
     }
     void TestInput(long now) {
         frame.Neutral();
-        last = null;
+        frame.breathing=sample>=KeysToTry.Length;
+        frameInvalid = true;
         if (sample < KeysToTry.Length) {
             frame.pad = sample>=8;
             frame.closed = sample==5 || sample==9;

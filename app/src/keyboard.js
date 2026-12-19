@@ -15,18 +15,21 @@ function makeKeyboard(keys, images, model, surface) {
     const [u,v]=model.mat.plane(x+8*model.mouseScale,y);
     return [u,v+8*press,model.mat.depth(y)];
   }
-  let board;
+  let drawBoard;
   function draw(c,pressed) {
-    if(!board){
-      board=projectedTexture(surface,model.keys,[370,686,612,310],[384,744,504,212],
+    if(!drawBoard){
+      const board=projectedTexture(surface,model.keys,[370,686,612,310],[384,744,504,212],
         [1,.057,-.32,1,442,764]);
       board.sample(ctx=>{
         ctx.drawImage(images.keyboard,0,0);
         ctx.drawImage(images.keycaps,0,0);
       });
       board.project();
+      drawBoard=board.draw;
+      delete images.keyboard;
+      delete images.keycaps;
     }
-    board.draw(c);
+    drawBoard(c);
     if (!pressed.length) return;
     c.save();
     c.fillStyle = '#9cffff';

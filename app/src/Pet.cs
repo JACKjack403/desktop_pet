@@ -10,7 +10,9 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 
 internal sealed class Preferences {
-    public bool Pad = false, Closed = false, OnTop = true, Paused = false;
+    public bool OnTop = true, Paused = false;
+    public string Expression = "dynamic";
+    public string Output = "desktop";
     public int Size = 320, Direction = -1, Theme = 0;
     public int? Left = null, Top = null;
 }
@@ -28,10 +30,12 @@ internal sealed partial class Pet : Form {
     readonly Stopwatch clock = Stopwatch.StartNew();
     readonly Surface surface = new Surface();
     readonly Frame frame = new Frame();
+    readonly Frame sentFrame = new Frame();
     readonly Input input = new Input();
     readonly NotifyIcon tray = new NotifyIcon();
     readonly ContextMenuStrip menu = new ContextMenuStrip();
     readonly Preferences prefs;
+    ObsOutput obs;
     readonly Dictionary<string,Action> actions = new Dictionary<string,Action>();
     CoreWebView2Controller controller;
     CoreWebView2SharedBuffer buffer;
@@ -39,7 +43,8 @@ internal sealed partial class Pet : Form {
     bool through, ready, busy, moving, dragging, exiting;
     Point grab;
     int pendingSize;
-    string last;
+    bool frameInvalid = true;
+    int controlsOffset;
     long sentAt;
 
     [STAThread]
@@ -83,9 +88,11 @@ internal sealed partial class Pet : Form {
                 prefs = json.Deserialize<Preferences>(File.ReadAllText(settingsFile));
         } catch (Exception) { /* Bad settings should not prevent launching. */ }
         if (prefs == null) prefs = new Preferences();
+        if (prefs.Expression != "open" && prefs.Expression != "closed") prefs.Expression = "dynamic";
         if (Array.IndexOf(Sizes, prefs.Size) < 0) prefs.Size = 320;
         if (prefs.Direction < -1 || prefs.Direction > 8) prefs.Direction = -1;
         if (prefs.Theme < 0 || prefs.Theme > 3) prefs.Theme = 0;
+        if (prefs.Output!="both" && prefs.Output!="obs") prefs.Output="desktop";
 
         Text = Title;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -120,6 +127,8 @@ internal sealed partial class Pet : Form {
         return Fit(new Point(area.Right-prefs.Size-24, area.Bottom-prefs.Size-16));
     }
     void Save() {
+        // A settings change can wake a settled pet with feedback paused.
+        if (ready && !exiting && !timer.Enabled) timer.Start();
         prefs.Left = Left;
         prefs.Top = Top;
         try { File.WriteAllText(settingsFile, json.Serialize(prefs)); }
@@ -133,6 +142,7 @@ internal sealed partial class Pet : Form {
         SetWindowLong(Handle, -20, on ? style | Transparent : style & ~Transparent);
     }
     void Recover() {
+        if (prefs.Output=="obs") SetOutput("both");
         SetThrough(false);
         Location = Home();
         TopMost = prefs.OnTop = true;
@@ -145,8 +155,11 @@ internal sealed partial class Pet : Form {
     void ClearControls() {
         input.Reset();
         frame.Neutral();
-        last = null;
+        frame.x = frame.y = 0;
+        frameInvalid = true;
     }
+
+    string FollowName { get { return frame.pad ? "跟随右摇杆" : "跟随鼠标"; } }
 
     void BuildMenu() {
         menu.Font = new Font("Microsoft YaHei UI", 9.5f);
@@ -154,14 +167,15 @@ internal sealed partial class Pet : Form {
         menu.ShowCheckMargin = true;
         menu.Items.Add("打开桌宠设置", null, (s,e) => OpenSettings());
         menu.Items.Add(new ToolStripSeparator());
-        Add(menu.Items, "键鼠", () => { prefs.Pad=false; ClearControls(); }, () => !prefs.Pad, "keys");
-        var pad = Add(menu.Items, "桌面手柄", () => { prefs.Pad=true; ClearControls(); }, () => prefs.Pad, "pad");
+        Add(menu.Items, "键鼠", () => input.SelectDevice(frame,false), () => !frame.pad, "keys");
+        var pad = Add(menu.Items, "桌面手柄", () => input.SelectDevice(frame,true), () => frame.pad, "pad");
         menu.Items.Add(new ToolStripSeparator());
-        Add(menu.Items, "睁眼", () => prefs.Closed=false, () => !prefs.Closed, "open");
-        Add(menu.Items, "闭眼", () => prefs.Closed=true, () => prefs.Closed, "closed");
+        Add(menu.Items, "睁眼", () => prefs.Expression="open", () => prefs.Expression=="open", "open");
+        Add(menu.Items, "闭眼", () => prefs.Expression="closed", () => prefs.Expression=="closed", "closed");
+        Add(menu.Items, "动态（开火睁眼）", () => prefs.Expression="dynamic", () => prefs.Expression=="dynamic", "dynamic");
         var head = new ToolStripMenuItem("头部朝向");
         menu.Items.Add(head);
-        Add(head.DropDownItems, "跟随鼠标", () => prefs.Direction=-1, () => prefs.Direction==-1, "pose-1");
+        var follow = Add(head.DropDownItems, FollowName, () => prefs.Direction=-1, () => prefs.Direction==-1, "pose-1");
         head.DropDownItems.Add(new ToolStripSeparator());
         for (int i=0; i<9; i++) {
             int d=i;
@@ -177,12 +191,18 @@ internal sealed partial class Pet : Form {
         Add(menu.Items, "保持置顶", () => TopMost=prefs.OnTop=!prefs.OnTop, () => prefs.OnTop, "top");
         Add(menu.Items, "点击穿透", () => SetThrough(!through), () => through, "through");
         Add(menu.Items, "暂停输入反馈", () => { prefs.Paused=!prefs.Paused; ClearControls(); }, () => prefs.Paused, "feedback");
+        var output = new ToolStripMenuItem("画面输出");
+        menu.Items.Add(output);
+        Add(output.DropDownItems,"仅桌面",()=>SetOutput("desktop"),()=>prefs.Output=="desktop","desktop");
+        Add(output.DropDownItems,"桌面 + OBS",()=>SetOutput("both"),()=>prefs.Output=="both","both");
+        Add(output.DropDownItems,"仅 OBS（隐藏桌宠）",()=>SetOutput("obs"),()=>prefs.Output=="obs","obs");
         menu.Items.Add(new ToolStripSeparator());
         Add(menu.Items, "移回主屏并关闭穿透", Recover, null, "recover");
         Add(menu.Items, "退出桌宠", Close, null);
         menu.Opening += (s,e) => {
-            pad.Text = prefs.Pad && !prefs.Paused ? (input.Connected ? "桌面手柄　已连接" : "桌面手柄　等待连接") : "桌面手柄";
-            head.Text = "朝向　" + (prefs.Direction < 0 ? "跟随鼠标" : Directions[prefs.Direction]);
+            pad.Text = frame.pad && !prefs.Paused ? (input.Connected ? "桌面手柄　已连接" : "桌面手柄　等待连接") : "桌面手柄";
+            follow.Text = FollowName;
+            head.Text = "朝向　" + (prefs.Direction < 0 ? FollowName : Directions[prefs.Direction]);
             size.Text = "大小　" + prefs.Size + " px";
         };
     }
@@ -225,8 +245,8 @@ internal sealed partial class Pet : Form {
     }
     protected override void WndProc(ref Message m) {
         if (m.Msg == OpenMessage) { OpenSettings(); return; }
-        if (m.Msg == 0xFF && ready && !prefs.Paused && !dragging && !menu.Visible &&
-            (!prefs.Pad || prefs.Direction == -1)) input.Motion(m.LParam);
+        if (m.Msg == 0xFF && ready && !prefs.Paused && !dragging && !menu.Visible)
+            input.Motion(m.LParam);
         if (m.Msg == 0x7E && ready) Location = Fit(Location);
         base.WndProc(ref m);
     }
@@ -250,7 +270,8 @@ internal sealed partial class Pet : Form {
                     Fail("渲染进程意外退出，请重新打开桌宠。");
             };
             int max = Sizes[Sizes.Length-1];
-            buffer = env.CreateSharedBuffer((ulong)(max*max*4));
+            controlsOffset = max*max*4;
+            buffer = env.CreateSharedBuffer((ulong)(controlsOffset+Frame.Bytes+ObsOutput.Bytes));
             web.WebMessageReceived += Receive;
             web.NavigationCompleted += (sender,args) => {
                 if (!args.IsSuccess) Fail("无法加载内置画面 " + args.WebErrorStatus);
@@ -268,12 +289,13 @@ internal sealed partial class Pet : Form {
         try {
             string msg = args.TryGetWebMessageAsString();
             if (msg == "loaded") {
-                using (var images = Assembly.GetExecutingAssembly().GetManifestResourceStream("images.json")) {
+                using (var images = Assembly.GetExecutingAssembly().GetManifestResourceStream("images.bin")) {
                     using (var stream = buffer.OpenStream()) images.CopyTo(stream);
-                    web.PostSharedBufferToScript(buffer, CoreWebView2SharedBufferAccess.ReadWrite, images.Length.ToString());
+                    web.PostSharedBufferToScript(buffer, CoreWebView2SharedBufferAccess.ReadWrite, controlsOffset.ToString());
                 }
             } else if (msg == "ready") {
                 ready = true;
+                SetOutput(prefs.Output);
                 SyncSettings();
 #if !SELFTEST
                 BeginInvoke((Action)OpenSettings);
@@ -281,8 +303,10 @@ internal sealed partial class Pet : Form {
             } else if (msg.StartsWith("ui/")) {
                 BeginInvoke((Action)delegate { UiAction(msg.Substring(3)); });
             } else if (msg == "still" || msg == "moving") {
-                if (pendingSize == prefs.Size)
+                if (pendingSize == prefs.Size && prefs.Output!="obs")
                     surface.Show(Handle, Location, pendingSize, buffer.FileMappingHandle.DangerousGetHandle());
+                if (sentFrame.obs && obs!=null)
+                    obs.Publish(IntPtr.Add(buffer.Buffer,controlsOffset+Frame.Bytes));
                 busy = false;
                 moving = msg == "moving";
 #if SELFTEST
@@ -295,24 +319,41 @@ internal sealed partial class Pet : Form {
         long now = clock.ElapsedMilliseconds;
         if ((!ready || busy) && now-sentAt > 20000) Fail("渲染超时，请重新启动。");
         if (!ready || exiting) return;
-        frame.size = prefs.Size;
-        frame.pad = prefs.Pad;
-        frame.closed = prefs.Closed;
+        frame.size = prefs.Output=="obs" ? 0 : prefs.Size;
+        frame.obs = obs!=null && obs.Active;
+        frame.breathing = !prefs.Paused;
+        bool wasPad = frame.pad;
 #if SELFTEST
         if (busy) return;
         TestInput(now);
 #else
-        input.Sample(frame, prefs.Direction, now, prefs.Paused || dragging || menu.Visible);
-        if (lastConnected != input.Connected) SyncSettings();
-        if (busy) return;
+        bool overSettings = frame.pad && settings.Visible && settings.Bounds.Contains(Cursor.Position);
+        input.Sample(frame, prefs.Direction, now, prefs.Paused || dragging || menu.Visible, prefs.Expression, overSettings);
 #endif
-        string state = json.Serialize(frame);
-        if (state == last && !moving) return;
+        if (wasPad != frame.pad || lastConnected != input.Connected) SyncSettings();
+        if (busy) return;
+        // Keep input current, but skip the idle animation and composition
+        // when neither the desktop, OBS nor the preview needs a frame.
+        if (frame.size==0 && !frame.obs && frame.breathing &&
+            (!settings.Visible || settings.WindowState==FormWindowState.Minimized)) {
+            frameInvalid=true;
+            return;
+        }
+        if (frameInvalid || !sentFrame.Matches(frame)) {
+            frame.WriteTo(IntPtr.Add(buffer.Buffer,controlsOffset));
+            frameInvalid = false;
+            sentFrame.CopyFrom(frame);
+        } else if (!moving && (!frame.breathing || now-sentAt < 80)) {
+            // A quiet pose reuses the head layers. Sample the slow breath
+            // at most 12.5 times a second without throttling new input.
+            if (prefs.Paused) timer.Stop();
+            return;
+        }
+        // While the hair or hands settle, keep sending the same target.
         busy = true;
         pendingSize = frame.size;
-        last = state;
         sentAt = now;
-        try { web.PostWebMessageAsJson(state); }
+        try { web.PostWebMessageAsString("frame"); }
         catch (Exception ex) { Fail(ex.Message); }
     }
     void Fail(string message) {
@@ -332,6 +373,7 @@ internal sealed partial class Pet : Form {
     protected override void OnFormClosing(FormClosingEventArgs e) {
         exiting = true;
         timer.Stop();
+        if (obs!=null) obs.Dispose();
         Save();
         tray.Dispose();
         menu.Dispose();

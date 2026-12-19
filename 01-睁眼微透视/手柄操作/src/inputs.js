@@ -3,7 +3,7 @@ const bindings={KeyJ:0,KeyK:1,KeyU:2,KeyI:3,ArrowUp:12,ArrowDown:13,ArrowLeft:14
 const directions=[['KeyA','KeyD'],['KeyW','KeyS'],['KeyF','KeyH'],['KeyT','KeyG']];
 const virtualKeys=new Set([...Object.keys(bindings),...directions.flat()]);
 const touches=new Map(),decay=Array(17).fill(0);
-let padPlay=true,padStart=0,lastInput=0,lastAxes=[0,0,0,0],lastButtons=[],dragHead=null,source='';
+let padPlay=false,padStart=0,lastInput=0,lastAxes=[0,0,0,0],lastButtons=[],dragHead=null,source='';
 function playPanel(on){
  if(on&&!padPlay)padStart=performance.now();
  padPlay=on;cache='';
@@ -24,6 +24,7 @@ function aim(e){
  if(m==='keys'){dx=tx*28;dy=ty*12}
 }
 cv.onpointerdown=e=>{
+ if(autoPad&&e.pointerType==='mouse')choose('keys');
  const [x,y]=locationOnCanvas(e);
  const target=m==='pad'&&panel.hit(x,y,lastAxes,lastButtons);
  cv.setPointerCapture(e.pointerId);
@@ -39,6 +40,8 @@ cv.onpointerdown=e=>{
 };
 cv.oncontextmenu=e=>e.preventDefault();
 window.addEventListener('pointermove',e=>{
+ // Keep manual pad simulation available for dragging the on-screen sticks.
+ if(autoPad&&e.target===cv&&e.pointerType==='mouse'&&(e.movementX||e.movementY))choose('keys');
  const t=touches.get(e.pointerId);
  if(t){
   if(t.stick!=null){
@@ -48,7 +51,7 @@ window.addEventListener('pointermove',e=>{
   }
   return;
  }
- if(dragHead===e.pointerId||(follow&&!touches.size))aim(e);
+ if(dragHead===e.pointerId||(follow&&m==='keys'&&!touches.size))aim(e);
 });
 function release(e){
  const t=touches.get(e.pointerId);
@@ -65,12 +68,25 @@ window.addEventListener('keydown',e=>{
  }
 });
 window.onkeyup=e=>keys.delete(e.code);window.onblur=reset;
-function readPanel(t,active){
- let btn=Array(17).fill(0),axis=[0,0,0,0],g;
+let previousControls=0;
+function connectedPad(){
  try{
   const pads=Array.from(navigator.getGamepads()).filter(p=>p&&p.connected!==false&&p.mapping==='standard');
-  g=pads.find(p=>p.buttons.some(b=>b.pressed||b.value>.08)||p.axes.some(f=>Math.abs(f)>.17))||pads[0];
+  let controls=0;
+  const active=pads.find(p=>{
+   p.buttons.forEach((b,i)=>{if(b.pressed||b.value>.05)controls|=1<<i});
+   if(Math.hypot(p.axes[0],p.axes[1])>.1615)controls|=1<<17;
+   if(Math.hypot(p.axes[2],p.axes[3])>.1615)controls|=1<<18;
+   return controls!==0;
+  });
+  if((controls&~previousControls)&&m==='keys')choose('pad',true);
+  previousControls=controls;
+  if(!pads.length&&autoPad)choose('keys');
+  return active||pads[0];
  }catch{}
+}
+function readPanel(t,active,g){
+ let btn=Array(17).fill(0),axis=[0,0,0,0];
  if(g){
   btn=padNames.map((_,i)=>Math.max(0,Math.min(1,g.buttons[i]?.value||Number(g.buttons[i]?.pressed)||0)));
   for(let j=0;j<4;j+=2){

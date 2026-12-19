@@ -28,4 +28,36 @@ function makeMotion(){
   return [x,y,tipX-x,tipY-y,Math.max(-.115,Math.min(.115,angle)),Math.max(-.52,Math.min(.52,freeX)),Math.max(-.45,Math.min(.45,freeY))];
  }
 }
-if(typeof module!=='undefined')module.exports={autoPose,makeMotion,beat,route};
+// Shoulder motion is driven by the rendered head, not the raw input.
+// Keep this independent of the hair mesh cache and the hand targets.
+function makeUpperBody(){
+ let last,phase=0;
+ const horizontal={value:0,rate:0},vertical={value:0,rate:0};
+ function follow(axis,input,dt){
+  const goal=Math.abs(input)<=.05?0:(input-.05*Math.sign(input))/.95;
+  // Exact critically damped step with the reference's 170 ms response.
+  const w=2/.17,decay=Math.exp(-w*dt);
+  const gap=axis.value-goal,r=axis.rate+w*gap;
+  axis.value=goal+(gap+r*dt)*decay;
+  axis.rate=(axis.rate-w*r*dt)*decay;
+  if(Math.abs(axis.value-goal)+Math.abs(axis.rate)*.1<.0005){
+   axis.value=goal;axis.rate=0;
+  }
+  return axis.value;
+ }
+ return function step(now,[u,v],breathing){
+  const dt=Math.max(0,Math.min(.15,(now-(last??now))/1000));last=now;
+  const yaw=follow(horizontal,u,dt),nod=follow(vertical,v,dt);
+  if(breathing)phase+=dt*(2*Math.PI/4.8);
+  const lift=-3.2*Math.sin(phase+.14*Math.sin(phase));
+  const sway=2.6*Math.sin(phase*.6);
+  // Original 1254px artwork coordinates. The neck absorbs most of
+  // the shoulder rise, and the head keeps its own orientation.
+  return {
+   x:10*yaw+sway,y:3*nod+lift,tilt:.018*yaw+.0035*sway,
+   headX:5*yaw+.55*sway,headY:1.2*nod+.28*lift,
+   moving:horizontal.rate!==0||vertical.rate!==0
+  };
+ };
+}
+if(typeof module!=='undefined')module.exports={autoPose,makeMotion,makeUpperBody,beat,route};

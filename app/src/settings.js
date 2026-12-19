@@ -23,7 +23,7 @@ const settings = (() => {
     clearTimeout(noticeTimer);
     $('notice').textContent = text;
     $('notice').hidden = false;
-    noticeTimer = setTimeout(() => $('notice').hidden = true, 2100);
+    noticeTimer = setTimeout(() => $('notice').hidden = true, 4800);
   }
   function progress() {
     const value = sizes[slider.value];
@@ -87,8 +87,13 @@ const settings = (() => {
 
   function sync(s) {
     if (!initialized) initialize(s);
-    const states = {keys:!s.pad, pad:s.pad, open:!s.closed, closed:s.closed,
+    const states = {keys:!s.pad, pad:s.pad, open:s.expression==='open', closed:s.expression==='closed', dynamic:s.expression==='dynamic',
+      desktop:s.output==='desktop', both:s.output==='both', obs:s.output==='obs',
       top:s.top, through:s.through, feedback:!s.paused};
+    $('obsStatus').textContent = s.outputError ? '输出启动失败' : s.output==='desktop' ? 'OBS 输出已关' :
+      s.obsActive ? '浏览器源已连接' : '等待 OBS 连接';
+    $('obsStatus').classList.toggle('live',s.obsActive);
+    if (s.outputError) notice(s.outputError);
     for (const [key, value] of Object.entries(states)) {
       const button = document.querySelector('[data-action="'+key+'"]');
       button.setAttribute(button.role === 'switch' ? 'aria-checked' : 'aria-pressed', value);
@@ -98,12 +103,13 @@ const settings = (() => {
       button.setAttribute('aria-pressed', Number(button.dataset.theme) === s.theme);
     for (const button of buttons('[data-pose]'))
       button.setAttribute('aria-pressed', Number(button.dataset.pose) === s.direction);
-    $('directionName').textContent = s.direction < 0 ? '跟随鼠标' : s.directions[s.direction];
+    panel.querySelector('[data-pose="-1"]').textContent = s.followName;
+    $('directionName').textContent = s.direction < 0 ? s.followName : s.directions[s.direction];
     slider.value = sizes.indexOf(s.size);
     progress();
     $('status').textContent = s.paused ? '反馈已暂停' :
       s.pad ? (s.connected ? '手柄已连接' : '等待连接手柄') : '运行中';
     $('status').className = s.paused ? 'paused' : s.pad && !s.connected ? 'wait' : '';
   }
-  return {sync};
+  return {sync,notice};
 })();

@@ -1,3 +1,9 @@
+// A finished keyboard only needs the patch. Keep its draw callback out of
+// the projection closure so the lookup table and sampling buffers can go.
+function drawPatch(patch,x,y) {
+  return c=>c.drawImage(patch,x,y);
+}
+
 // Reuse the original textures. Each destination pixel is unprojected once
 // into tabletop coordinates. Only the small mouse texture moves thereafter.
 function projectedTexture(surface,frame,box,source,uv) {
@@ -11,7 +17,8 @@ function projectedTexture(surface,frame,box,source,uv) {
   }
   const original=surface(width,height).getContext('2d',{willReadFrequently:true});
   const stride=width*4;
-  let src;
+  let src, words;
+  const colors=new Uint32Array(out.buffer);
   function sample(paint){
     original.save();
     original.clearRect(0,0,width,height);
@@ -19,6 +26,7 @@ function projectedTexture(surface,frame,box,source,uv) {
     paint(original);
     original.restore();
     src=original.getImageData(0,0,width,height).data;
+    words=new Uint32Array(src.buffer);
   }
   function project(dx=0,dy=0) {
     out.fill(0);
@@ -28,7 +36,13 @@ function projectedTexture(surface,frame,box,source,uv) {
       const sy=uv[1]*u+uv[3]*v+uv[5]-top-.5;
       if(sx<0||sy<0||sx>=width-1||sy>=height-1)continue;
       const ix=Math.floor(sx),iy=Math.floor(sy),fx=sx-ix,fy=sy-iy;
-      const j=iy*stride+ix*4,k=j+stride;
+      const pos=iy*width+ix, color=words[pos];
+      // Solid areas and transparent margins are constant under interpolation.
+      if(color===words[pos+1] && color===words[pos+width] && color===words[pos+width+1]){
+        colors[o>>2]=color;
+        continue;
+      }
+      const j=pos*4,k=j+stride;
       const a=(1-fx)*(1-fy)*src[j+3], b=fx*(1-fy)*src[j+7];
       const c=(1-fx)*fy*src[k+3], d=fx*fy*src[k+7], alpha=a+b+c+d;
       if(alpha<.5)continue;
@@ -38,7 +52,7 @@ function projectedTexture(surface,frame,box,source,uv) {
     }
     ctx.putImageData(result,0,0);
   }
-  return {sample,project,draw:c=>c.drawImage(patch,x,y)};
+  return {sample,project,draw:drawPatch(patch,x,y)};
 }
 
 function makeTable(surface,model,images){

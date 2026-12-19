@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>MYLG 桌宠设置</title>
 <style>/*CSS*/</style>
 </head>
@@ -59,9 +59,10 @@
     </div>
     <div class="row">
       <span>表情</span>
-      <div class="segments" role="group" aria-label="表情">
+      <div class="segments expressions" role="group" aria-label="表情">
         <button data-action="open"><svg viewBox="0 0 24 24"><path d="M2 12c5.6-9 14.4-9 20 0-5.6 9-14.4 9-20 0Z"/><circle cx="12" cy="12" r="3"/></svg>睁眼</button>
         <button data-action="closed"><svg viewBox="0 0 24 24"><path d="M3 9c3.9 7.2 14.1 7.2 18 0M6 12.5l-2 2.8m6.1-.9L9.4 18m4.5-3.6.7 3.6m3.4-5.5 2 2.8"/></svg>闭眼</button>
+        <button data-action="dynamic" title="平时闭眼，按住鼠标左键或手柄 RB 时睁眼"><svg viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg>动态</button>
       </div>
     </div>
     <div class="row">
@@ -90,6 +91,21 @@
       <span class="label"><i class="green"><svg viewBox="0 0 24 24"><path d="M4 10v4m4-7v10m4-14v18m4-14v10m4-7v4"/></svg></i>输入反馈</span>
       <span class="switch"></span>
     </button>
+  </section>
+  <section class="broadcast" aria-label="OBS 直播">
+    <div class="row">
+      <span>画面输出</span>
+      <div class="segments destinations" role="group" aria-label="画面输出">
+        <button data-action="desktop" title="关闭 OBS 输出">仅桌面</button>
+        <button data-action="both">桌面 + OBS</button>
+        <button data-action="obs" title="隐藏桌宠，画面只发往 OBS">仅 OBS</button>
+      </div>
+    </div>
+    <div class="row links">
+      <span id="obsStatus" role="status"></span>
+      <button data-action="copyObs" title="在已有场景中添加浏览器源，粘贴网址，宽高均为 512。复制后启用 OBS 输出。">复制源地址</button>
+      <button data-action="installObs" title="新增独立的「MYLG 桌宠」场景集合并启用 OBS 输出，保留已有场景">导入 OBS 场景</button>
+    </div>
   </section>
   <footer>
     <button data-action="recover" title="将桌宠移回主屏右下角，置顶并关闭穿透">

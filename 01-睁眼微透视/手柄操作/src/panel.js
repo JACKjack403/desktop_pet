@@ -21,11 +21,18 @@ function makePanel(Path,{drawGrip,frame,widthScale=1,offsetY=0,perspective=.0007
  // closer to the shoulders. Painting and picking share the same centers.
  const half=frame?265:331, center=frame?104:130, spread=frame?56:66;
  const dScale=frame ? .84 : .92, step=52*dScale/.92;
- const faces=[[-center,-72,'A','#74eab5','#278879'],[-center-spread,-20,'B','#ff959b','#bb4561'],[-center+spread,-20,'X','#7acfff','#3d78d9'],[-center,32,'Y','#ffe18a','#bb7a36']];
+ const faces=[[-center,-72,'A'],[-center-spread,-20,'B'],[-center+spread,-20,'X'],[-center,32,'Y']];
+ const buttonBlues=['#b4c7ff','#869bde','#8193cb'];
+ const symbolColor=pressed=>pressed?'#325da1':white;
+ const symbolEdge=pressed=>pressed?'#3665a9':'#566ba7';
  const cross=[[center,-18+48*dScale/.92],[center,-18-48*dScale/.92],[center+step,-18],[center-step,-18]];
  const inner=frame?156:192, outer=frame?279:315;
- const row=[[-inner,91,'RB',99],[inner,91,'LB',99],[-outer,91,'RT',105],[outer,91,'LT',105]];
+ // Slots 4 through 7 are LB, RB, LT, RT. The player faces the viewer.
+ const row=[[inner,91,'LB',99],[-inner,91,'RB',99],[outer,91,'LT',105],[-outer,91,'RT',105]];
  const mid=[[-25,42],[25,42],[0,frame?-62:-33]];
+ // The panel projection is fixed for this instance. Cache only geometry,
+ // leaving the original vector painting, gradients and halos live.
+ const paths=new Map(),inlays=new Map();
  function lever(side,axis,btn){
   const j=side<0?2:0,base=plane(side*half,10),push=btn[10+j/2]||0;
   const [x,py]=plane(side*half-axis[j]*34,10-axis[j+1]*25,107-push*12);
@@ -72,7 +79,12 @@ function makePanel(Path,{drawGrip,frame,widthScale=1,offsetY=0,perspective=.0007
    c.lineTo(...p(x,y+r));c.quadraticCurveTo(...p(x,y),...p(x+r,y));c.closePath();style(fill,stroke,b);
   }
   function inlay(d,fill,edge=null,w=3,side=1){
-   const pathData=d.replace(/(-?\d+) (-?\d+)/g,(_,x,y)=>plane(side*x,+y).join(' '));
+   const key=side+d;
+   let pathData=inlays.get(key);
+   if(!pathData){
+    pathData=d.replace(/(-?\d+) (-?\d+)/g,(_,x,y)=>plane(side*x,+y).join(' '));
+    inlays.set(key,pathData);
+   }
    path(pathData,fill,edge,w)
   }
   function style(fill,edge=ink,w=4){
@@ -80,7 +92,8 @@ function makePanel(Path,{drawGrip,frame,widthScale=1,offsetY=0,perspective=.0007
    if(edge){c.strokeStyle=edge;c.lineWidth=w;c.stroke()}
   }
   function path(d,fill,edge=ink,w=4){
-   const p=new Path(d);
+   let p=paths.get(d);
+   if(!p){p=new Path(d);paths.set(d,p)}
    if(fill){c.fillStyle=fill;c.fill(p)}
    if(edge){c.strokeStyle=edge;c.lineWidth=w;c.stroke(p)}
   }
@@ -92,9 +105,11 @@ function makePanel(Path,{drawGrip,frame,widthScale=1,offsetY=0,perspective=.0007
    c.beginPath();c.ellipse(x,y,w,h,0,0,Math.PI*2);style(fill,edge,b)
   }
   function grad(x,y,X,Y,...colors){let g=c.createLinearGradient(x,y,X,Y);colors.forEach((col,i)=>g.addColorStop(i/(colors.length-1),col));return g}
-  function label(s,x,y,font=24,col=white){
+  function label(s,x,y,font=24,col=white,edge=null){
    c.save();c.translate(x,y);c.transform(1,0,.08,1,0,0);c.font='bold '+font+'px Arial, sans-serif';
-   c.textAlign='center';c.textBaseline='middle';c.fillStyle=col;c.fillText(s,0,1);c.restore()
+   c.textAlign='center';c.textBaseline='middle';
+   if(edge){c.strokeStyle=edge;c.lineWidth=2;c.strokeText(s,0,1)}
+   c.fillStyle=col;c.fillText(s,0,1);c.restore()
   }
   function diamond(x,y,r,fill,edge,w=3){
    c.save();c.translate(x,y);c.scale(r/20,r/20);
@@ -136,31 +151,31 @@ function makePanel(Path,{drawGrip,frame,widthScale=1,offsetY=0,perspective=.0007
     line('M-46 11 Q-22 30 19 22','#bddfff',3);
    },side*half,10)
   });
-  for(const [i,[x,y,s,light,deep]] of faces.entries()){
+  for(const [i,[x,y,s]] of faces.entries()){
    layer('face-'+s,s+' 键',()=>onBoard(()=>{
     const v=btn[i]||0;c.translate(x,y);
     oval(1,6,34,26,'#b6c4dc',null);
     oval(0,3,32,25,'#484f6d',ink,3.6);
-    if(v){halo(light);oval(0,0,36,30,light,white,4);noHalo()}
+    if(v){halo('#38d9ff');oval(0,0,36,30,'#acfcff',white,4);noHalo()}
     c.translate(0,-5+v*7);
-    oval(0,0,30,24,grad(-12,-23,6,22,light,deep),v?white:ink,3.8);
+    oval(0,0,30,24,grad(-12,-23,6,22,...buttonBlues),v?white:ink,3.8);
     line('M-21 -10 Q-13 -19 5 -18','#ffffffae',3.2);
     if(v)oval(0,0,27,21,'#ffffffc7',null);
-    label(s,0,0,30,v?'#202c50':'#222840');
+    label(s,0,0,30,symbolColor(v),symbolEdge(v));
    },x,y));
   }
   layer('direction','十字键',()=>onBoard(()=>{
    c.translate(center,-18);c.scale(dScale,dScale);
    const plus='M-19 -76 Q-27 -76 -27 -67 L-27 -23 L-72 -23 Q-81 -23 -81 -15 L-81 15 Q-81 23 -72 23 L-27 23 L-27 67 Q-27 76 -18 76 L18 76 Q27 76 27 67 L27 23 L72 23 Q81 23 81 15 L81 -15 Q81 -23 72 -23 L27 -23 L27 -67 Q27 -76 18 -76Z';
    c.translate(0,5);path(plus,'#596994',ink,4.4);c.translate(0,-9);
-   path(plus,grad(-25,-73,45,74,'#b4c7ff','#869bde','#8193cb'),ink,4.4);
+   path(plus,grad(-25,-73,45,74,...buttonBlues),ink,4.4);
    line('M-21 -55 L-21 -69 L18 -69 M-74 4 L-74 -16 L-25 -16 L-21 -21','#f0f6ff',3);
    oval(0,1,14,12,'#768ac5','#6274ab',2);oval(0,-1,10,8,'#9db2ee',null);
    for(const [i,[x,y]] of cross.entries()){
     const v=btn[12+i]||0;
     c.save();c.translate((x-center)/dScale,(y+18)/dScale);c.rotate([Math.PI,0,Math.PI/2,-Math.PI/2][i]);
     if(v){halo('#38d9ff');rect(-22,-18,44,44,8,'#acfcff',white,3);noHalo()}
-    path('M-12 7 L0 -8 L12 7Z',v?'#325da1':white,v?'#3665a9':'#566ba7',2);
+    path('M-12 7 L0 -8 L12 7Z',symbolColor(v),symbolEdge(v),2);
     c.restore()
    }
   },center,-18));

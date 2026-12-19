@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>MYLG 桌宠</title>
+<style>
+html,body,canvas { margin:0; width:100%; height:100%; overflow:hidden; background:transparent }
+</style>
+<canvas width="512" height="512"></canvas>
+<script>
+// Keep a loaded source transparent while the sender is switched off.
+const ctx=document.querySelector('canvas').getContext('2d');
+const frame=ctx.createImageData(512,512), pixels=frame.data;
+async function receive() {
+  try {
+    const response=await fetch('rgba',{cache:'no-store',credentials:'omit',redirect:'error'});
+    if(!response.ok || response.headers.get('Content-Type')!=='application/octet-stream')return;
+    const reader=response.body.getReader();
+    let offset=0;
+    for(;;) {
+      const {done,value}=await reader.read();
+      if(done)break;
+      for(let i=0;i<value.length;) {
+        const count=Math.min(pixels.length-offset,value.length-i);
+        // Most chunks fit entirely within this frame. Only split chunks
+        // crossing a frame boundary need a separate typed array view.
+        pixels.set(count===value.length ? value : value.subarray(i,i+count),offset);
+        i+=count;offset+=count;
+        if(offset===pixels.length) {
+          ctx.putImageData(frame,0,0);
+          offset=0;
+        }
+      }
+    }
+  } catch (_) {
+    // The desktop pet may be in desktop-only mode.
+  } finally {
+    ctx.clearRect(0,0,512,512);
+    setTimeout(receive,1200);
+  }
+}
+receive();
+</script>

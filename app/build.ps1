@@ -1,5 +1,5 @@
-﻿param([switch]$Test,[switch]$UiTest,[switch]$MotionTest)
-if ($UiTest -or $MotionTest) { $Test = $true }
+﻿param([switch]$Test,[switch]$UiTest,[switch]$MotionTest,[switch]$PerfTest)
+if ($UiTest -or $MotionTest -or $PerfTest) { $Test = $true }
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
@@ -63,10 +63,10 @@ try {
     $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     $flags = @('/nologo','/platform:x64','/optimize+','/codepage:65001','/win32icon:build\pet.ico',
         "/reference:$dir\$core",'/reference:System.Web.Extensions.dll','/resource:build\scene.html,scene.html',
-        '/resource:build\images.json,images.json',
+        '/resource:build\images.bin,images.bin','/resource:src\obs.html,obs.html','src\Obs.cs',
         'build\Keys.cs','src\Pet.cs','src\Input.cs','src\Surface.cs','src\SettingsWindow.cs')
     if ($Test) {
-        $suite = if ($UiTest) { 'tests\Settings.cs' } elseif ($MotionTest) { 'tests\Motion.cs' } else { 'tests\Verify.cs' }
+        $suite = if ($UiTest) { 'tests\Settings.cs' } elseif ($MotionTest) { 'tests\Motion.cs' } elseif ($PerfTest) { 'tests\Performance.cs' } else { 'tests\Verify.cs' }
         & $compiler /define:SELFTEST /target:exe "/out:$dir\Verify.exe" @flags $suite
         if ($LASTEXITCODE) { throw 'Test compilation failed' }
         & ".\$dir\Verify.exe"

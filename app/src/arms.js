@@ -1,6 +1,6 @@
 // Desk coordinates, before the common .84 transform. A single wrist frame
 // places the cuff and the original fingers together. Nothing slides at the seam.
-function makeHands(board, images, foreground) {
+function makeHands(board, images, foreground, moveShoulder=(x,y)=>[x,y]) {
   const ink = '#373443';
   const home = board.contact();
   const state = {mx:0, my:0, click:0, tilt:0, axis:[0,0,0,0], moving:false};
@@ -69,7 +69,9 @@ function makeHands(board, images, foreground) {
   // Solve an outward bend in desk space. Part of the upper arm points into
   // the screen: its projected length shortens as the palm comes towards us.
   function solve(side,tx,ty,grip,lean) {
-    const sx = side<0 ? 343 : 692, sy = side<0 ? 633 : 628;
+    // The torso moves the socket and sleeve seams in desk coordinates.
+    // Keep the contact target fixed when solving the new elbow and wrist.
+    const [sx,sy] = side<0 ? moveShoulder(343,633) : moveShoulder(692,628);
     const dx = tx-sx, dy = ty-sy;
     const reach = Math.hypot(dx,dy);
     const flex = Math.sqrt(Math.max(.045, 1-(reach/338)**2));
@@ -114,8 +116,8 @@ function makeHands(board, images, foreground) {
     const tangX=ux*cos+uy*sin, tangY=uy*cos-ux*sin;
     const edge=side*(grip ? 53 : 52)*z;
     const w=Math.abs(edge);
-    const outside=side<0 ? [366,615] : [687,602];
-    const inside=side<0 ? [380,642] : [670,638];
+    const outside=side<0 ? moveShoulder(366,615) : moveShoulder(687,602);
+    const inside=side<0 ? moveShoulder(380,642) : moveShoulder(670,638);
     const shoulder=new Path2D();
     shoulder.moveTo(...local(...outside));
     shoulder.bezierCurveTo(...local(outside[0]+side*far*.49,outside[1]+12),

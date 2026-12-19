@@ -24,11 +24,11 @@ details{margin:12px 0 24px;color:#bcd2eb;font-size:14px}summary{cursor:pointer;c
 <article>
 <figure><span id="tag">睁眼</span><canvas width="1024" height="1024" aria-label="拖动双手控制摇杆，点击面板操作手柄，拖动人物调整头部朝向"></canvas></figure>
 <section>
-<nav id="padBar"><button id="padDemo" aria-pressed="true">停止操作演示</button><small id="padState">操作演示</small></nav>
-<nav aria-label="选择表情"><button id="closed" aria-pressed="false">闭眼</button><button id="open" aria-pressed="true">睁眼</button></nav>
+<nav id="padBar"><button id="padDemo" aria-pressed="false">播放操作演示</button><small id="padState">等待操作</small></nav>
+<nav aria-label="选择表情"><button id="open">睁眼</button><button id="closed">闭眼</button><button id="dynamic" title="鼠标左键或手柄 RB 开火时睁眼">动态</button></nav>
 <div class="row"><h2>头部朝向</h2><small id="label">原姿势</small></div>
 <div id="grid"></div>
-<nav><button id="demo" aria-pressed="true">暂停转头</button><button id="follow" aria-pressed="false">跟随鼠标</button></nav>
+<nav><button id="demo" aria-pressed="false">自动转头</button><button id="follow" aria-pressed="true">跟随右摇杆</button></nav>
 <hr>
 <label><span class="row"><span>转头幅度</span><output id="value">100%</output></span><input id="amp" type="range" min="0" max="100" value="100" step="5"></label>
 <div id="parts"><div class="row"><h2>查看分层</h2></div>
@@ -41,7 +41,7 @@ details{margin:12px 0 24px;color:#bcd2eb;font-size:14px}summary{cursor:pointer;c
 <p>左右以角色视角为准。拖动双手推摇杆，轻点手部按下摇杆，右键拖动可边按边推。点击面板上的按键即可试按。</p>
 <p>WASD 控制左摇杆，TFGH 控制右摇杆。左右 Shift 分别按下 L3、R3。方向键控制十字键。</p>
 <p>J / K / U / I 对应 A / B / X / Y，Q / E 对应 LB / RB，Z / C 对应 LT / RT。退格、回车和 Home 对应查看、菜单和中心键。</p>
-<p>连接标准映射手柄后，按任一手柄键即可接管演示。拖动人物头部可单独调整朝向。</p>
+<p>接入手柄后按键或推杆即可接管演示。选择「跟随右摇杆」时，松杆后视线回正。拖动头部可单独调整朝向。</p>
 </details>
 </main>
 <script>
@@ -53,23 +53,28 @@ const {cfg,data}=/*ASSETS*/;
 /*DEMO*/
 const $=id=>document.getElementById(id),cv=document.querySelector('canvas'),c=cv.getContext('2d');
 const img={},hidden=new Set(cfg.layers.filter(l=>l.effect).map(l=>l.id)),keys=new Set(),linger={},padNames=['A','B','X','Y','LB','RB','LT','RT','View','Menu','L3','R3','↑','↓','←','→','Home'];
-let pausedAt=0,m='pad',play=true,follow=false,started=0,dx=0,dy=0,click=0,right=false,hold=false,cache='',tx=0,ty=0,amount=1,placePet;
+let pausedAt=0,m='pad',play=false,follow=true,started=0,dx=0,dy=0,click=0,right=false,hold=false,cache='',tx=0,ty=0,amount=1,placePet;
 const animate=makeMotion(),visibility={closed:false};
 
 const boxes=Array.from(document.querySelectorAll('#checks input'));
 for(const b of boxes)b.onchange=()=>{visibility[b.dataset.id]=b.checked;cache=''};
-function expression(closed){
+let expressionMode='dynamic',autoPad=false;
+function setEyes(closed){
  visibility.closed=closed;cache='';
- $('closed').setAttribute('aria-pressed',closed);
- $('open').setAttribute('aria-pressed',!closed);
  $('tag').textContent=closed?'闭眼':'睁眼';
  $('save').download='01-'+(closed?'闭眼':'睁眼')+'-'+(m==='keys'?'键鼠':'手柄')+'.png';
 }
-$('closed').onclick=()=>expression(true);
-$('open').onclick=()=>expression(false);
+function expression(name){
+ expressionMode=name;
+ for(const id of ['open','closed','dynamic'])$(id).setAttribute('aria-pressed',name===id);
+ setEyes(name!=='open');
+}
+for(const id of ['open','closed','dynamic'])$(id).onclick=()=>expression(id);
 function reset(){clearInput();keys.clear();for(const id in linger)delete linger[id];dx=dy=click=0;hold=false;cache=''}
-function choose(mode){
- m=mode;reset();expression(visibility.closed);
+function choose(mode,automatic=false){
+ m=mode;autoPad=automatic;reset();expression(expressionMode);
+ $('follow').textContent=m==='pad'?'跟随右摇杆':'跟随鼠标';
+ if(follow)tx=ty=0;
  for(const id of ['keys','pad'])$(id).setAttribute('aria-pressed',id===m);
  $('padBar').style.display=m==='pad'?'flex':'none';$('help').hidden=m!=='pad';
  $('hint').textContent=m==='keys'?'试按 WASD、空格或在画面内点击鼠标。':'拖动双手推摇杆，点击按键试按。也可以接入手柄，或按 J、K、U、I。';
@@ -95,7 +100,7 @@ function showPosition([x,y]){
  if(idx!==old){old=idx;buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===idx));$('label').textContent=names[idx]||'原姿势'}
 }
 $('amp').oninput=()=>{amount=+$('amp').value/100;$('value').textContent=$('amp').value+'%'};
-$('reset').onclick=()=>{reset();playPanel(false);expression(false);for(const b of boxes){b.checked=true;b.onchange()}$('amp').value=100;$('amp').oninput();buttons[4].click()};
+$('reset').onclick=()=>{reset();playPanel(false);expression('dynamic');for(const b of boxes){b.checked=true;b.onchange()}$('amp').value=100;$('amp').oninput();buttons[4].click()};
 $('keys').onclick=()=>choose('keys');$('pad').onclick=()=>choose('pad');
 $('bg').onclick=()=>document.querySelector('figure').classList.toggle('light');
 $('demo').onclick=()=>{reset();mode(!play,false)};
@@ -103,7 +108,7 @@ $('follow').onclick=()=>mode(false,!follow);
 $('save').onclick=()=>{$('save').href=cv.toDataURL('image/png')};
 /*INPUTS*/
 /*DEVICES*/
-choose('pad');
+choose('keys');
 Promise.all(Object.entries(data).map(([id,url])=>{let a=img[id]=new Image();a.src=url;return a.decode()})).then(()=>{
  const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height});
  placePet=makePortrait(surface,img);

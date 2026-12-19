@@ -21,7 +21,9 @@ function untilStill(key) {
 // Invert the wrist transform to check the fingertip against the displayed cap.
 const wrists = [];
 global.Path2D = class {
-  moveTo() {} lineTo() {} quadraticCurveTo() {} bezierCurveTo() {} closePath() {} addPath() {}
+  moveTo(...point) { this.start=point; }
+  bezierCurveTo(...points) { this.end=points.slice(-2); }
+  lineTo() {} quadraticCurveTo() {} closePath() {} addPath() {}
 };
 const ctx = new Proxy({
   translate(x,y) { transform={x,y}; },
@@ -105,6 +107,9 @@ for (const side of [-1,1]) {
   assert(Math.abs(wrists[0].angle)<.36,'neutral wrist too far outward');
 }
 const bKey=pad.plane(-160,-20);
+for (const [x,index] of [[156,4],[-156,5],[279,6],[-279,7]]) {
+  assert.equal(pad.hit(...pad.plane(x,91),[0,0,0,0],[]).button,index);
+}
 for(let i=0;i<360;i++){
   const a=i*Math.PI/180;
   const axes=[0,0,Math.cos(a),Math.sin(a)];
@@ -124,5 +129,45 @@ for (const side of [-1,1]) for (let i=0;i<32;i++) {
   const hand=wrists[0];
   assert(Math.hypot(hand.x-grip.x,hand.y-grip.y)<14);
 }
+// Shift the torso and tilt the shoulders without moving the desk. Read
+// the two inked sleeve seams at the point the curls are layered over them.
+let tilt=1;
+const moveShoulder=(x,y)=>[x+14*tilt,y+(x<512 ? 8 : -8)*tilt];
+const seams=[];
+const shiftedCtx=Object.create(ctx);
+shiftedCtx.stroke=path=>{ if(path) seams.push(path); };
+function near([x,y],[u,v]) {
+  assert(Math.hypot(x-u,y-v)<.001, `expected (${u}, ${v}), got (${x}, ${y})`);
+}
+function checkShoulder(c,side,grip,shape,wx,wy,angle) {
+  const sin=Math.sin(angle),cos=Math.cos(angle);
+  const world=([x,y])=>[wx+x*cos-y*sin,wy+x*sin+y*cos];
+  const [outer,inner]=seams.slice(-2);
+  near(world(outer.start),side<0 ? moveShoulder(366,615) : moveShoulder(687,602));
+  near(world(inner.end),side<0 ? moveShoulder(380,642) : moveShoulder(670,638));
+}
+const shifted=makeHands(board,{},checkShoulder,moveShoulder);
+const angles=[];
+for (tilt of [-1,1]) {
+  frame.pad=false;
+  shifted.step(time+=16,frame,'Enter');
+  shifted.step(time+=120,frame,'Enter');
+  wrists.length=0;
+  shifted.keyboard(shiftedCtx);
+  angles.push(wrists.map(hand=>hand.angle));
+  near(finger(0),board.mouse(0,0,0));
+  near(finger(1),board.contact('Enter'));
+  frame.pad=true;
+  shifted.step(time+=16,frame);
+  for (const side of [-1,1]) {
+    const {x,y}=pad.lever(side,[1,0,0,-1],[]);
+    wrists.length=0;
+    shifted.grip(shiftedCtx,side,x,y,0);
+    const hand=wrists[0],offset=hand.length*13/40;
+    near([hand.x-Math.sin(hand.angle)*offset,hand.y+Math.cos(hand.angle)*offset],[x,y]);
+  }
+}
+for (let i=0;i<2;i++) assert(Math.abs(angles[0][i]-angles[1][i])>.001,'wrist follows shoulder');
+console.log('PASS moving shoulder seams and fixed mouse, key and grip contacts');
 console.log('PASS board width and height, inverse projection and 64 grip positions');
 console.log('PASS', Object.keys(cfg.keys).length,'caps, rapid alternation, idle, both sticks and mode changes');

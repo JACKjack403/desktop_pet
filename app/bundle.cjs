@@ -10,11 +10,12 @@ const assets = JSON.parse(read(common, 'assets.json'));
 for (const layer of assets.cfg.layers) {
   if (layer.mode === 'pad') delete assets.data[layer.id];
 }
-// Keep the original hand, mouse and keyboard textures and all portrait layers.
-for(const id of ['desk','mat','key-glow','mouse-glow','keys-l-sleeve','keys-r-sleeve'])
+// The face and fringe shadow are drawn dynamically by makePortrait.
+for(const id of ['desk','mat','key-glow','mouse-glow','keys-l-sleeve','keys-r-sleeve','face','shade'])
   delete assets.data[id];
 delete assets.cfg.layers;
 delete assets.cfg.pad;
+assets.cfg.portraitIds = assets.parts.map(part => part.id).filter(id => id in assets.data);
 
 // Keep the native input mask and cfg.keys in exactly the same order.
 const codes = {
@@ -32,7 +33,22 @@ fs.mkdirSync(out, {recursive:true});
 fs.writeFileSync(path.join(out, 'Keys.cs'),
   'static class Layout { internal static readonly int[] Keys = {' + vk + '}; }');
 
-fs.writeFileSync(path.join(out, 'images.json'), JSON.stringify(assets.data));
+// Stream PNG bytes straight into the shared buffer. Identical layers use
+// one resource, one decode and one texture, even under different part names.
+require('./src/pack.cjs')(assets.data);
+const textures = new Map();
+let offset = 0;
+for (const [id, url] of Object.entries(assets.data)) {
+  if (!url.startsWith('data:image/png;base64,')) throw Error('Invalid PNG: ' + id);
+  if (!textures.has(url)) {
+    const bytes = Buffer.from(url.slice(url.indexOf(',')+1), 'base64');
+    textures.set(url, {ids:[], offset, length:bytes.length, bytes});
+    offset += bytes.length;
+  }
+  textures.get(url).ids.push(id);
+}
+assets.cfg.textures = Array.from(textures.values(), ({ids,offset,length})=>({ids,offset,length}));
+fs.writeFileSync(path.join(out, 'images.bin'), Buffer.concat(Array.from(textures.values(), t=>t.bytes)));
 const app = path.join(__dirname, 'src');
 const script = [
   'const cfg=' + JSON.stringify(assets.cfg) + ';',

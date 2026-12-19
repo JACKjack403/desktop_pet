@@ -2,7 +2,11 @@
 
 **[下载最新版 Windows x64 便携包（ZIP）](https://github.com/JACKjack403/desktop_pet/releases/latest/download/MYLG-Windows-x64.zip)** · [查看版本说明和历史版本](https://github.com/JACKjack403/desktop_pet/releases)
 
-一款 Windows 透明桌宠。键鼠模式下，手指跟着键位移动，鼠标点击时对应的按键会亮起。切换到手柄模式，双手会跟随摇杆运动。睁眼和闭眼可单独选择，切换设备时保留当前表情。
+一款 Windows 透明桌宠。启动时使用键鼠形态，操作手柄会自动切换到手柄形态，双手跟随摇杆，视线跟随右摇杆。默认动态表情平时闭眼，按住鼠标左键或手柄 RB 时睁眼。也可以固定为睁眼或闭眼。
+
+支持桌面、桌面 + OBS 和仅 OBS 三种输出方式。直播时可隐藏桌宠，用 512 × 512 透明浏览器源单独采集角色。[查看 OBS 设置步骤](../app/README.md#在-obs-里直播)
+
+v1.1.0 优化了贴图复用、头发渲染和帧传输。保留原有画质与动作节奏，可用 [性能测试](../app/README.md#构建和回归测试) 在自己的电脑上复测。
 
 ![键鼠与手柄动作演示](../app/motion.gif)
 

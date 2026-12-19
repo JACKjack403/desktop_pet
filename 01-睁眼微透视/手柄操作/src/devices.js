@@ -2,13 +2,19 @@ function glow(){c.fillStyle='#9cffff';c.strokeStyle='#0986ee';c.lineWidth=3;c.sh
 function draw(t){
  requestAnimationFrame(draw);
  const elapsed=Math.max(0,t-started);
+ const gamepad=connectedPad();
  const active=[...new Set([...keys,...Object.keys(linger).filter(k=>linger[k]>t)])];
  let btn=[],axis=[0,0,0,0],mx=dx,my=dy,tap=hold||click>t,alt=right;
 
- if(m==='pad')({btn,axis}=readPanel(t,active));
+ if(m==='pad')({btn,axis}=readPanel(t,active,gamepad));
+ if(expressionMode==='dynamic'){
+  const closed=!(hold&&!right||btn[5]>.05);
+  if(visibility.closed!==closed)setEyes(closed);
+ }
  let pressed=active.filter(k=>k in cfg.keys),labels=m==='keys'?[...pressed.map(x=>x.replace(/^Key/,'')),...(tap?[alt?'右键':'左键']:[])]:padNames.filter((_,i)=>btn[i]>.05);
  if(m==='pad')for(let i=0;i<2;i++)if(axis[2*i]||axis[2*i+1])labels.push(i?'右摇杆':'左摇杆');
  if(play)[tx,ty]=autoPose(elapsed);
+ else if(follow&&m==='pad'){tx=axis[2];ty=axis[3]}
  const pose=animate(t,tx*amount,ty*amount);
  showPosition(pose);
  const stamp=JSON.stringify([...pose.map(x=>x.toFixed(4)),m,pressed,btn,axis,mx,my,tap,alt,...hidden]);if(cache===stamp)return;cache=stamp;
