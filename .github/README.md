@@ -1,43 +1,71 @@
-# MYLG 桌宠
+# MYLG 桌宠 · Free Windows Desktop Pet
 
-**[下载最新版 Windows x64 便携包（ZIP）](https://github.com/JACKjack403/desktop_pet/releases/latest/download/MYLG-Windows-x64.zip)** · [查看版本说明和历史版本](https://github.com/JACKjack403/desktop_pet/releases)
+> **免费、开源、无广告。Free, open source, and ad-free.**
+>
+> **[立即免费下载 Windows x64 便携版 / Download for Windows](https://github.com/JACKjack403/desktop_pet/releases/latest/download/MYLG-Windows-x64.zip)**  
+> [查看最新版本 / View releases](https://github.com/JACKjack403/desktop_pet/releases)
 
-一款 Windows 透明桌宠。启动时使用键鼠形态，操作手柄会自动切换到手柄形态，双手跟随摇杆，视线跟随右摇杆。默认动态表情平时闭眼，按住鼠标左键或手柄 RB 时睁眼。也可以固定为睁眼或闭眼。
+## 中文介绍
 
-支持桌面、桌面 + OBS 和仅 OBS 三种输出方式。直播时可隐藏桌宠，用 512 × 512 透明浏览器源单独采集角色。[查看 OBS 设置步骤](../app/README.md#在-obs-里直播)
+MYLG 是一款免费的 Windows 透明桌宠。它会在桌面上陪伴你工作、游戏和直播，不收费、不设会员、不需要注册账号。
 
-v1.2.0 原生版采用 Skia 和 Direct3D 11 绘制角色。WebView2 只负责设置和实时预览，收起设置后会释放。显卡不支持硬件加速时自动使用软件绘制。可用 [性能测试](../app/README.md#构建和回归测试) 在自己的电脑上复测。
+- 键鼠与手柄自动切换，双手跟随鼠标、按键和摇杆动作
+- 发丝高光、耳坠摆动、呼吸、表情和手臂惯性都保留动态效果
+- 支持桌面、桌面 + OBS、仅 OBS 三种输出模式
+- 512 × 512 透明 OBS 浏览器源，适合直播和录屏
+- Windows x64 便携运行，解压即可使用
+- 原生 Skia + Direct3D 11 渲染，显卡不支持时自动使用 CPU
+
+### 为什么值得下载
+
+它是一只轻量、免费、可定制的桌宠。下载 ZIP，解压后双击 MYLG.exe 就能开始使用。没有付费墙，没有广告，也不会强制绑定在线服务。
 
 ![键鼠与手柄动作演示](../app/motion.gif)
 
-## 在 Windows 上运行
+## English
 
-适用于 Windows 10 或 11 x64，需要 .NET Framework 4.8 和 Microsoft Edge WebView2 运行时。
+MYLG is a **free Windows desktop pet** for work, gaming, and streaming. It is open source, ad-free, requires no account, and has no paid features or subscription.
 
-1. 下载上方的 `MYLG-Windows-x64.zip`，完整解压。
-2. 打开 `MYLG` 文件夹，双击 `MYLG.exe`，保留同目录里的全部 DLL。便携版无需安装 Node.js。
-3. 在设置窗口选择设备、表情、朝向和大小。点击「完成」收起设置，双击桌宠或单击托盘图标可以重新打开。
+- Automatic keyboard/mouse and controller switching
+- Hands follow mouse movement, key presses, sticks, triggers, and buttons
+- Animated hair highlights, earrings, breathing, expressions, and arm inertia
+- Desktop, Desktop + OBS, and OBS-only output modes
+- Transparent 512 × 512 OBS browser source for streaming and recording
+- Portable Windows x64 package. Extract the ZIP and run MYLG.exe
+- Native Skia + Direct3D 11 rendering with an automatic CPU fallback
 
-桌宠会响应后台按键，输入敏感内容前可暂停输入反馈。
+### Why download it
 
-![设置窗口](../app/settings.png)
+MYLG is a lightweight, free, customizable desktop companion. Download the ZIP, extract it, and launch it. No paywall, no ads, no account, and no forced online service.
 
-## 从源码构建
+![Keyboard and controller animations](../app/motion.gif)
 
-自行编译时还需安装 Node.js。下载源码并解压，在项目根目录打开 PowerShell。
+## 安装 / Installation
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\app\build.ps1
-Start-Process -FilePath .\app\dist\MYLG\MYLG.exe
-```
+适用于 Windows 10 / 11 x64，需要 .NET Framework 4.8 和 Microsoft Edge WebView2 Runtime。  
+For Windows 10 / 11 x64. Requires .NET Framework 4.8 and Microsoft Edge WebView2 Runtime.
 
-首次构建需要联网下载 WebView2 SDK、SkiaSharp、SharpDX 及其依赖。构建完成后，可将 `app/dist/MYLG-Windows-x64.zip` 解压到另一台电脑上使用。
+1. 下载上方 ZIP / Download the ZIP above.
+2. 完整解压整个文件夹 / Extract the entire folder.
+3. 运行 MYLG.exe / Run MYLG.exe.
 
-## 项目结构
+请保留文件夹中的全部 DLL 和许可证文件。  
+Keep all DLL and license files included in the folder.
 
-- [Windows 应用及测试](../app/README.md) 包含构建步骤、渲染逻辑和输入测试。
-- [使用说明](../app/使用说明.txt) 介绍拖动、置顶、点击穿透和找回桌宠。
-- [人物与动画](../01-睁眼微透视/src/) 包含运行图层、头部绘制和动作逻辑。
-- [手柄原型](../01-睁眼微透视/手柄操作/src/) 包含面板绘制、输入和预览脚本。
+## 从源码构建 / Build from source
 
-源码已包含构建 Windows 应用所需的图层。`split.cjs` 是从原始素材拆分图层的工具，所需的原始素材未公开。构建应用可直接使用 `assets.json`。
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\app\build.ps1
+    Start-Process -FilePath .\app\dist\MYLG\MYLG.exe
+
+首次构建会下载并校验 WebView2、SkiaSharp、SharpDX 及其依赖。  
+The first build downloads and verifies WebView2, SkiaSharp, SharpDX, and their dependencies.
+
+## 更多信息 / More information
+
+- [Windows 应用与测试 / Windows app and tests](../app/README.md)
+- [使用说明 / User guide](../app/使用说明.txt)
+- [最新版本 / Latest release](https://github.com/JACKjack403/desktop_pet/releases/latest)
+
+如果 MYLG 对你有帮助，欢迎点一个 Star，或分享给喜欢桌宠、直播和桌面美化的朋友。  
+If MYLG is useful to you, please star the project or share it with someone who enjoys desktop pets, streaming, and customization.
+
