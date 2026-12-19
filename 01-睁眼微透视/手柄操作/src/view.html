@@ -1,0 +1,112 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>01 · 桌面手柄</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111725;color:#f1f6ff;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(1040px,94vw);margin:4vh auto}header,nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1,h2{margin:0;font-size:21px;letter-spacing:.04em}h2{font-size:16px}
+b{color:#9dd5ff;margin-right:12px}button{border:0;border-radius:10px;background:#27354d;color:inherit;cursor:pointer;font:inherit;padding:8px 15px}
+button[aria-pressed=true]{color:#102744;background:#afe1ff}button:hover{box-shadow:inset 0 0 0 1px #9ccfff}
+article{display:grid;grid-template-columns:minmax(0,1fr) 305px;gap:20px;margin:20px 0}
+figure{margin:0;display:grid;place-items:center;background:radial-gradient(ellipse at 47% 37%,#405775,#202c42);border-radius:20px;overflow:hidden}
+figure.light{background:#e1ecfb}canvas{display:block;width:min(100%,74vh);aspect-ratio:1;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+section{background:#1a2539;border-radius:20px;padding:22px;display:flex;flex-direction:column;justify-content:center;gap:17px}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}#grid button{padding:13px 3px;line-height:1.45;font-size:14px}
+#grid i{font-style:normal;display:block;font-size:19px}section nav button{flex:1;font-size:14px;padding:9px 4px}input{width:100%;margin:9px 0 0;accent-color:#a6dfff}
+p,footer{color:#b1c4dd;margin:0;font-size:14px}output,small{color:#abdfff;font-size:14px;font-variant-numeric:tabular-nums}
+hr{border:0;border-top:1px solid #324159;width:100%;margin:0}a{color:#abdfff;font-size:13px;text-decoration:none}
+@media(max-width:760px){article{grid-template-columns:1fr;gap:12px}header{gap:12px}canvas{width:min(100%,49vh)}main{margin:14px auto}section{padding:16px;gap:11px}#grid i{display:inline;margin-right:5px}#grid button{padding:8px 0}h1{font-size:18px}button{font-size:14px;padding:7px 10px}}
+#checks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;font-size:14px;color:#cddff5}#checks label{display:flex;gap:6px;align-items:center;cursor:pointer}#checks input{width:16px;height:16px;margin:0}section{gap:14px}figure{position:relative}#tag{display:block;position:absolute;left:14px;top:12px;font-size:13px;background:#17253bdd;padding:5px 11px;border-radius:8px;color:#bee2ff;pointer-events:none}
+#padBar{justify-content:space-between;gap:14px}#padBar button{flex:none;padding:8px 14px}
+details{margin:12px 0 24px;color:#bcd2eb;font-size:14px}summary{cursor:pointer;color:#a4d9ff}details p{margin:6px 0}#grid button{padding:8px 3px}
+</style>
+<main>
+<header><h1><b>01</b>桌面手柄</h1><nav><button id="keys">键鼠</button><button id="pad">手柄</button><button id="bg">切换底色</button></nav></header>
+<article>
+<figure><span id="tag">睁眼</span><canvas width="1024" height="1024" aria-label="拖动双手控制摇杆，点击面板操作手柄，拖动人物调整头部朝向"></canvas></figure>
+<section>
+<nav id="padBar"><button id="padDemo" aria-pressed="true">停止操作演示</button><small id="padState">操作演示</small></nav>
+<nav aria-label="选择表情"><button id="closed" aria-pressed="false">闭眼</button><button id="open" aria-pressed="true">睁眼</button></nav>
+<div class="row"><h2>头部朝向</h2><small id="label">原姿势</small></div>
+<div id="grid"></div>
+<nav><button id="demo" aria-pressed="true">暂停转头</button><button id="follow" aria-pressed="false">跟随鼠标</button></nav>
+<hr>
+<label><span class="row"><span>转头幅度</span><output id="value">100%</output></span><input id="amp" type="range" min="0" max="100" value="100" step="5"></label>
+<div id="parts"><div class="row"><h2>查看分层</h2></div>
+<div id="checks"><label><input type="checkbox" data-id="front" checked>刘海</label><label><input type="checkbox" data-id="features" checked>五官</label><label><input type="checkbox" data-id="side" checked>耳前短发</label><label><input type="checkbox" data-id="locks" checked>两侧卷发</label></div></div>
+<div class="row"><a id="save" download="01-当前姿势.png" href="#">保存透明 PNG ↓</a><button id="reset">复位</button></div>
+</section>
+</article>
+<footer><span id="hint"></span><output id="status">正在加载原稿…</output></footer>
+<details id="help"><summary>键盘映射与操作说明</summary>
+<p>左右以角色视角为准。拖动双手推摇杆，轻点手部按下摇杆，右键拖动可边按边推。点击面板上的按键即可试按。</p>
+<p>WASD 控制左摇杆，TFGH 控制右摇杆。左右 Shift 分别按下 L3、R3。方向键控制十字键。</p>
+<p>J / K / U / I 对应 A / B / X / Y，Q / E 对应 LB / RB，Z / C 对应 LT / RT。退格、回车和 Home 对应查看、菜单和中心键。</p>
+<p>连接标准映射手柄后，按任一手柄键即可接管演示。拖动人物头部可单独调整朝向。</p>
+</details>
+</main>
+<script>
+const {cfg,data}=/*ASSETS*/;
+
+/*HEAD*/
+/*MOTION*/
+/*PANEL*/
+/*DEMO*/
+const $=id=>document.getElementById(id),cv=document.querySelector('canvas'),c=cv.getContext('2d');
+const img={},hidden=new Set(cfg.layers.filter(l=>l.effect).map(l=>l.id)),keys=new Set(),linger={},padNames=['A','B','X','Y','LB','RB','LT','RT','View','Menu','L3','R3','↑','↓','←','→','Home'];
+let pausedAt=0,m='pad',play=true,follow=false,started=0,dx=0,dy=0,click=0,right=false,hold=false,cache='',tx=0,ty=0,amount=1,placePet;
+const animate=makeMotion(),visibility={closed:false};
+
+const boxes=Array.from(document.querySelectorAll('#checks input'));
+for(const b of boxes)b.onchange=()=>{visibility[b.dataset.id]=b.checked;cache=''};
+function expression(closed){
+ visibility.closed=closed;cache='';
+ $('closed').setAttribute('aria-pressed',closed);
+ $('open').setAttribute('aria-pressed',!closed);
+ $('tag').textContent=closed?'闭眼':'睁眼';
+ $('save').download='01-'+(closed?'闭眼':'睁眼')+'-'+(m==='keys'?'键鼠':'手柄')+'.png';
+}
+$('closed').onclick=()=>expression(true);
+$('open').onclick=()=>expression(false);
+function reset(){clearInput();keys.clear();for(const id in linger)delete linger[id];dx=dy=click=0;hold=false;cache=''}
+function choose(mode){
+ m=mode;reset();expression(visibility.closed);
+ for(const id of ['keys','pad'])$(id).setAttribute('aria-pressed',id===m);
+ $('padBar').style.display=m==='pad'?'flex':'none';$('help').hidden=m!=='pad';
+ $('hint').textContent=m==='keys'?'试按 WASD、空格或在画面内点击鼠标。':'拖动双手推摇杆，点击按键试按。也可以接入手柄，或按 J、K、U、I。';
+}
+function mode(p,f){
+ if(play&&!p)pausedAt=performance.now()-started;
+ if(p&&!play)started=performance.now()-pausedAt;
+ play=p;follow=f;
+ $('demo').textContent=play?'暂停转头':'自动转头';$('demo').setAttribute('aria-pressed',play);
+ $('follow').setAttribute('aria-pressed',follow);
+}
+const names=['左上','抬头','右上','左转','原姿势','右转','左下','低头','右下'];
+const buttons=names.map((s,i)=>{
+ const b=document.createElement('button');
+ b.innerHTML='<i aria-hidden="true">'+Array.from('↖↑↗←○→↙↓↘')[i]+'</i>'+s;
+ b.onclick=()=>{mode(false,false);pausedAt=0;tx=i%3-1;ty=Math.floor(i/3)-1;dx=dy=0};
+ $('grid').append(b);return b;
+});
+let old=-1;
+function showPosition([x,y]){
+ const axis=a=>amount?Math.max(-1,Math.min(1,Math.round(a/amount))):0;
+ const idx=axis(x)+1+3*(axis(y)+1);
+ if(idx!==old){old=idx;buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===idx));$('label').textContent=names[idx]||'原姿势'}
+}
+$('amp').oninput=()=>{amount=+$('amp').value/100;$('value').textContent=$('amp').value+'%'};
+$('reset').onclick=()=>{reset();playPanel(false);expression(false);for(const b of boxes){b.checked=true;b.onchange()}$('amp').value=100;$('amp').oninput();buttons[4].click()};
+$('keys').onclick=()=>choose('keys');$('pad').onclick=()=>choose('pad');
+$('bg').onclick=()=>document.querySelector('figure').classList.toggle('light');
+$('demo').onclick=()=>{reset();mode(!play,false)};
+$('follow').onclick=()=>mode(false,!follow);
+$('save').onclick=()=>{$('save').href=cv.toDataURL('image/png')};
+/*INPUTS*/
+/*DEVICES*/
+choose('pad');
+Promise.all(Object.entries(data).map(([id,url])=>{let a=img[id]=new Image();a.src=url;return a.decode()})).then(()=>{
+ const surface=(width,height)=>Object.assign(document.createElement('canvas'),{width,height});
+ placePet=makePortrait(surface,img);
+ padStart=started=performance.now();requestAnimationFrame(draw)
+}).catch(e=>{$('status').textContent='加载失败，请重新打开文件';console.error(e)});
+</script></html>
