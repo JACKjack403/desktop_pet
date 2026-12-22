@@ -7,7 +7,7 @@
 
 ## 中文介绍
 
-MYLG 是一款免费的 Windows 透明桌宠。它会在桌面上陪伴你工作、游戏和直播，不收费、不设会员、不需要注册账号。
+移动鼠标，桌宠的手会在鼠标垫上跟着移动。推一下手柄摇杆，它就换成双手握手柄的姿势。你可以让它待在桌面一角，也可以只让直播间的观众看到它。无需注册账号。
 
 - 键鼠与手柄自动切换，双手跟随鼠标、按键和摇杆动作
 - 发丝高光、耳坠摆动、呼吸、表情和手臂惯性都保留动态效果
@@ -16,15 +16,19 @@ MYLG 是一款免费的 Windows 透明桌宠。它会在桌面上陪伴你工作
 - Windows x64 便携运行，解压即可使用
 - 原生 Skia + Direct3D 11 渲染，显卡不支持时自动使用 CPU
 
-### 为什么值得下载
+### 把桌宠放在你想要的位置
 
-它是一只轻量、免费、可定制的桌宠。下载 ZIP，解压后双击 MYLG.exe 就能开始使用。没有付费墙，没有广告，也不会强制绑定在线服务。
+- **在桌面上**　解压后运行 `MYLG.exe`。按住人物或设备拖动，双击桌宠打开设置。开启「点击穿透」后，鼠标可以操作下方的窗口。找不到桌宠时，双击托盘图标即可将它移回主屏并关闭穿透。
+- **在直播里**　在「画面输出」里选「仅 OBS」或「桌面 + OBS」，点「复制源地址」。在 OBS 添加「浏览器」来源，取消勾选「本地文件」，粘贴地址，将宽高都设为 512，再把来源放在游戏采集上方。画面空白时，确认桌宠仍在运行并刷新浏览器源。
+- **切换设备**　推动摇杆、扣扳机或按手柄按钮即可切换到手柄。移动或点击鼠标即可切回键鼠，单按键盘不会切回。
+
+> **直播时注意**　按键高亮可能让观众看到你的输入。输入密码前，请从托盘菜单选择「暂停输入反馈」。请勿分享 OBS 源地址。
 
 ![键鼠与手柄动作演示](../app/motion.gif)
 
 ## English
 
-MYLG is a **free Windows desktop pet** for work, gaming, and streaming. It is open source, ad-free, requires no account, and has no paid features or subscription.
+Move your mouse and MYLG’s hand follows it across the mouse pad. Nudge a controller stick and the pet picks up a gamepad. Keep it in a corner of your Windows desktop or let only your stream audience see it. No account is required.
 
 - Automatic keyboard/mouse and controller switching
 - Hands follow mouse movement, key presses, sticks, triggers, and buttons
@@ -34,9 +38,13 @@ MYLG is a **free Windows desktop pet** for work, gaming, and streaming. It is op
 - Portable Windows x64 package. Extract the ZIP and run MYLG.exe
 - Native Skia + Direct3D 11 rendering with an automatic CPU fallback
 
-### Why download it
+### Set up your pet
 
-MYLG is a lightweight, free, customizable desktop companion. Download the ZIP, extract it, and launch it. No paywall, no ads, no account, and no forced online service.
+- **On your desktop** — Extract the ZIP and run `MYLG.exe`. Drag the character or its controls to move it. Double-click the pet to open Settings. Click-through lets you use the window underneath. Double-click the tray icon to bring the pet back to your primary screen and disable click-through.
+- **In OBS** — Under 画面输出 (Output), choose 仅 OBS (OBS only) or 桌面 + OBS (Desktop + OBS). Click 复制源地址 (Copy source URL). In OBS, add a Browser source, leave Local file unchecked, paste the URL and set both dimensions to 512. Place it above Game Capture. If the source is blank, make sure MYLG is running and refresh the source.
+- **Switch devices** — Move a stick, pull a trigger or press a controller button to switch to the gamepad. Move or click the mouse to switch back. Typing alone keeps the gamepad on screen.
+
+> **While streaming** — Viewers can see highlighted keys. Choose 暂停输入反馈 (Pause input feedback) in the tray menu before typing a password. Keep your OBS source URL private.
 
 ![Keyboard and controller animations](../app/motion.gif)
 
